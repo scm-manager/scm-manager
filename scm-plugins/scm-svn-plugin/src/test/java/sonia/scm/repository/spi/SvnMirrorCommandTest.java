@@ -16,6 +16,7 @@
 
 package sonia.scm.repository.spi;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -34,6 +35,7 @@ import org.tmatesoft.svn.core.wc.admin.SVNAdminClient;
 import sonia.scm.config.ScmConfiguration;
 import sonia.scm.net.GlobalProxyConfiguration;
 import sonia.scm.repository.Feature;
+import sonia.scm.repository.Repository;
 import sonia.scm.repository.RepositoryTestData;
 import sonia.scm.repository.api.MirrorCommandBuilder;
 import sonia.scm.repository.api.MirrorCommandResult;
@@ -62,6 +64,7 @@ public class SvnMirrorCommandTest extends AbstractSvnCommandTestBase {
 
   private SvnContext emptyContext;
 
+  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private final ScmConfiguration configuration = new ScmConfiguration();
 
   private final SVNClientManager client = SVNClientManager.newInstance();
@@ -105,7 +108,7 @@ public class SvnMirrorCommandTest extends AbstractSvnCommandTestBase {
 
   @Test
   public void shouldUseSourceUrlForAuthentication() throws SVNException, IOException {
-    SvnMirrorCommand command = new SvnMirrorCommand(createEmptyContext(), authenticationFactory);
+    SvnMirrorCommand command = new SvnMirrorCommand(createEmptyContext(), authenticationFactory, registry);
     MirrorCommandRequest request = createRequest(repositoryDirectory);
 
     command.mirror(request);
@@ -122,6 +125,12 @@ public class SvnMirrorCommandTest extends AbstractSvnCommandTestBase {
     MirrorCommandResult result = createMirrorCommand(emptyContext).mirror(request);
 
     assertThat(result.getResult()).isEqualTo(OK);
+    assertThat(
+      registry.get("scm.repository.mirror.sync.revisions.imported")
+        .tag("repository_type", "svn")
+        .counter()
+        .count()
+    ).isEqualTo(5);
     assertThat(progressCallback.events).containsExactly(
       "started:Synchronizing SVN revisions:5",
       "progressed:1",
@@ -184,13 +193,15 @@ public class SvnMirrorCommandTest extends AbstractSvnCommandTestBase {
   }
 
   private SvnMirrorCommand createMirrorCommand(SvnContext context) {
-    return new SvnMirrorCommand(context, trustManager, new GlobalProxyConfiguration(configuration));
+    return new SvnMirrorCommand(context, new SvnMirrorAuthenticationFactory(trustManager, new GlobalProxyConfiguration(configuration)), registry);
   }
 
   private SvnContext createEmptyContext() throws SVNException, IOException {
     File dir = tempFolder.newFolder();
     SVNRepositoryFactory.createLocalRepository(dir, true, true);
-    return new SvnContext(RepositoryTestData.createHappyVerticalPeopleTransporter(), dir);
+    Repository repository = RepositoryTestData.createHappyVerticalPeopleTransporter();
+    repository.setType("svn");
+    return new SvnContext(repository, dir);
   }
 
   private void addRevisionToSourceRepository() throws SVNException, IOException {

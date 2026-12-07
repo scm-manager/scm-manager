@@ -16,6 +16,7 @@
 
 package sonia.scm.repository.spi;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lfs.Lfs;
@@ -63,6 +64,7 @@ public class LfsLoaderTest extends ZippedRepositoryTestBase {
   @Mock
   private HttpConnectionFactory httpConnectionFactory;
 
+  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private LfsLoader lfsLoader;
 
   private final Map<AnyLongObjectId, Path> storedBlobs = new HashMap<>();
@@ -75,11 +77,11 @@ public class LfsLoaderTest extends ZippedRepositoryTestBase {
 
   @Before
   public void initLfsLoader() {
-    lfsLoader = new LfsLoader(lfsBlobStoreFactory) {
+    lfsLoader = new LfsLoader(lfsBlobStoreFactory, registry) {
       @Override
       Path downloadLfsResource(Lfs lfs, Repository gitRepository, HttpConnectionFactory connectionFactory, LfsPointer lfsPointer) throws IOException {
         Path file = lfsTemp.resolve(lfsPointer.getOid().getName());
-        Files.createFile(file);
+        Files.write(file, new byte[] {42});
         return file;
       }
 
@@ -108,6 +110,8 @@ public class LfsLoaderTest extends ZippedRepositoryTestBase {
       );
     }
 
+    assertThat(registry.get("scm.repository.mirror.sync.lfs.objects").tag("repository_type", "git").counter().count()).isEqualTo(4);
+    assertThat(registry.get("scm.repository.mirror.sync.lfs.transferred.bytes").tag("repository_type", "git").counter().count()).isEqualTo(4);
     assertThat(storedBlobs)
       .hasSize(4)
       .containsAllEntriesOf(

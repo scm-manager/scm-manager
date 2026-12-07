@@ -16,6 +16,7 @@
 
 package sonia.scm.repository.spi;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.io.Closeables;
 import sonia.scm.net.GlobalProxyConfiguration;
@@ -57,6 +58,7 @@ public class SvnRepositoryServiceProvider extends RepositoryServiceProvider {
   private final SvnContext context;
   private final SvnWorkingCopyFactory workingCopyFactory;
   private final HookContextFactory hookContextFactory;
+  private final MeterRegistry registry;
   private final TrustManager trustManager;
   private final GlobalProxyConfiguration globalProxyConfiguration;
 
@@ -65,7 +67,8 @@ public class SvnRepositoryServiceProvider extends RepositoryServiceProvider {
                                SvnWorkingCopyFactory workingCopyFactory,
                                HookContextFactory hookContextFactory,
                                TrustManager trustManager,
-                               GlobalProxyConfiguration globalProxyConfiguration) {
+                               GlobalProxyConfiguration globalProxyConfiguration, MeterRegistry registry) {
+    this.registry = registry;
     this.context = new SvnContext(repository, handler.getDirectory(repository.getId()));
     this.workingCopyFactory = workingCopyFactory;
     this.hookContextFactory = hookContextFactory;
@@ -145,7 +148,7 @@ public class SvnRepositoryServiceProvider extends RepositoryServiceProvider {
 
   @Override
   public MirrorCommand getMirrorCommand() {
-    return new SvnMirrorCommand(context, trustManager, globalProxyConfiguration);
+    return new SvnMirrorCommand(context, new SvnMirrorAuthenticationFactory(trustManager, globalProxyConfiguration), registry);
   }
 
   @Override

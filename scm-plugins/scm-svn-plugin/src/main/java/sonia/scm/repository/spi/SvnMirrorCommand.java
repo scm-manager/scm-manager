@@ -16,6 +16,9 @@
 
 package sonia.scm.repository.spi;
 
+import org.tmatesoft.svn.core.SVNAuthenticationException;
+import org.tmatesoft.svn.core.SVNErrorCode;
+import io.micrometer.core.instrument.MeterRegistry;
 import com.google.common.base.Stopwatch;
 import com.google.common.collect.ImmutableList;
 import org.slf4j.Logger;
@@ -30,17 +33,17 @@ import org.tmatesoft.svn.core.wc.admin.SVNAdminEvent;
 import org.tmatesoft.svn.core.wc.admin.SVNAdminEventAction;
 import org.tmatesoft.svn.core.wc.admin.SVNAdminEventAdapter;
 import org.tmatesoft.svn.core.wc.admin.SVNAdminClient;
-import sonia.scm.net.GlobalProxyConfiguration;
 import sonia.scm.repository.InternalRepositoryException;
 import sonia.scm.repository.SvnUtil;
 import sonia.scm.repository.api.MirrorCommandBuilder.LogCallback;
+import sonia.scm.repository.api.MirrorFailureReason;
 import sonia.scm.repository.api.MirrorCommandResult;
 
-import javax.net.ssl.TrustManager;
 
 import static java.util.Arrays.asList;
 import static sonia.scm.repository.api.MirrorCommandResult.ResultType.FAILED;
 import static sonia.scm.repository.api.MirrorCommandResult.ResultType.OK;
+import static sonia.scm.repository.spi.MirrorCommand.metricsRepositoryTags;
 
 public class SvnMirrorCommand extends AbstractSvnCommand implements MirrorCommand {
 
@@ -48,14 +51,12 @@ public class SvnMirrorCommand extends AbstractSvnCommand implements MirrorComman
   private static final String SYNCHRONIZING_REVISIONS_STEP = "Synchronizing SVN revisions";
   private static final int TARGET_NOT_INITIALIZED_ERROR_CODE = 204899;
 
+  private final MeterRegistry registry;
   private final SvnMirrorAuthenticationFactory authenticationFactory;
 
-  SvnMirrorCommand(SvnContext context, TrustManager trustManager, GlobalProxyConfiguration globalProxyConfiguration) {
-    this(context, new SvnMirrorAuthenticationFactory(trustManager, globalProxyConfiguration));
-  }
-
-  SvnMirrorCommand(SvnContext context, SvnMirrorAuthenticationFactory authenticationFactory) {
+  SvnMirrorCommand(SvnContext context, SvnMirrorAuthenticationFactory authenticationFactory, MeterRegistry registry) {
     super(context);
+    this.registry = registry;
     this.authenticationFactory = authenticationFactory;
   }
 
@@ -100,7 +101,7 @@ public class SvnMirrorCommand extends AbstractSvnCommand implements MirrorComman
       SVNAdminClient admin = createAdminClient(authenticationManager);
       LogCallback progressCallback = mirrorCommandRequest.getProgressCallback();
       progressCallback.stepStarted(SYNCHRONIZING_REVISIONS_STEP, toCallbackWork(sourceLatestRevision - beforeUpdate));
-      admin.setEventHandler(new ProgressCallbackEventHandler(progressCallback, beforeUpdate + 1));
+      admin.setEventHandler(new ProgressCallbackEventHandler(progressCallback, beforeUpdate + 1, registry));
 
       worker.doWork(admin, sourceUrl, targetUrl);
 
@@ -114,13 +115,31 @@ public class SvnMirrorCommand extends AbstractSvnCommand implements MirrorComman
           "failed to synchronize. See following error message for more details:",
           e.getMessage()
         ),
-        stopwatch.stop().elapsed());
+        stopwatch.stop().elapsed(), null, classify(e));
     }
     return new MirrorCommandResult(
       OK,
       ImmutableList.of("Updated from revision " + beforeUpdate + " to revision " + afterUpdate),
       stopwatch.stop().elapsed()
     );
+  }
+
+  private MirrorFailureReason classify(SVNException failure) {
+    MirrorFailureReason reason = MirrorFailureReason.from(failure);
+    if (reason != MirrorFailureReason.UNKNOWN) {
+      return reason;
+    }
+    var code = failure.getErrorMessage().getErrorCode();
+    if (failure instanceof SVNAuthenticationException && code.getCategory() != SVNErrorCode.AUTHZ_CATEGORY) {
+      return MirrorFailureReason.AUTHENTICATION;
+    }
+    if (code == SVNErrorCode.AUTHZ_UNREADABLE) {
+      return MirrorFailureReason.AUTHORIZATION;
+    }
+    if (code == SVNErrorCode.CANCELLED) {
+      return MirrorFailureReason.CANCELLED;
+    }
+    return MirrorFailureReason.UNKNOWN;
   }
 
   private SVNURL createUrlForLocalRepository() {
@@ -154,11 +173,13 @@ public class SvnMirrorCommand extends AbstractSvnCommand implements MirrorComman
     void doWork(SVNAdminClient adminClient, SVNURL sourceUrl, SVNURL targetUrl) throws SVNException;
   }
 
-  static class ProgressCallbackEventHandler extends SVNAdminEventAdapter {
+  class ProgressCallbackEventHandler extends SVNAdminEventAdapter {
     private final LogCallback callback;
+    private final MeterRegistry registry;
     private final long firstExpectedRevision;
 
-    ProgressCallbackEventHandler(LogCallback callback, long firstExpectedRevision) {
+    ProgressCallbackEventHandler(LogCallback callback, long firstExpectedRevision, MeterRegistry registry) {
+      this.registry = registry;
       this.callback = callback;
       this.firstExpectedRevision = firstExpectedRevision;
     }
@@ -168,6 +189,7 @@ public class SvnMirrorCommand extends AbstractSvnCommand implements MirrorComman
       if (event.getAction() == SVNAdminEventAction.REVISION_PROPERTIES_COPIED) {
         long completedWork = event.getRevision() - firstExpectedRevision + 1;
         if (completedWork > 0) {
+          registry.counter(METRICS_PREFIX + "revisions.imported", metricsRepositoryTags(repository)).increment();
           callback.currentStepProgressed(toCallbackWork(completedWork));
         }
       }

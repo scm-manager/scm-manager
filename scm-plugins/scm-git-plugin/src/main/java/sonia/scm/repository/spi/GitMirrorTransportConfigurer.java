@@ -20,10 +20,14 @@ import com.google.common.base.Strings;
 import org.eclipse.jgit.api.TransportCommand;
 import org.eclipse.jgit.transport.TransportHttp;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
+import sonia.scm.repository.api.MirrorFailureReason;
 import sonia.scm.repository.api.UsernamePasswordCredential;
+
+import java.io.IOException;
 
 final class GitMirrorTransportConfigurer {
 
+  private int responseCode;
   private final MirrorHttpConnectionProvider connectionProvider;
   private final MirrorCommandRequest request;
   private final GitMirrorCommand.MirrorLogWithCallback log;
@@ -35,10 +39,25 @@ final class GitMirrorTransportConfigurer {
     this.log = log;
   }
 
+  MirrorFailureReason failureReason(Exception failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof IOException && cause.getMessage() != null && cause.getMessage().startsWith("Unable to tunnel through proxy.")) {
+        return MirrorFailureReason.PROXY;
+      }
+    }
+    return switch (responseCode) {
+      case 401 -> MirrorFailureReason.AUTHENTICATION;
+      case 403 -> MirrorFailureReason.AUTHORIZATION;
+      case 404 -> MirrorFailureReason.REMOTE_NOT_FOUND;
+      default -> MirrorFailureReason.from(failure);
+    };
+  }
+
   void configure(TransportCommand<?, ?> command) {
+    responseCode = 0;
     command.setTransportConfigCallback(transport -> {
       if (transport instanceof TransportHttp transportHttp) {
-        transportHttp.setHttpConnectionFactory(connectionProvider.createHttpConnectionFactory(request, log));
+        transportHttp.setHttpConnectionFactory(connectionProvider.createHttpConnectionFactory(request, log, code -> responseCode = code));
       }
     });
     request.getCredential(UsernamePasswordCredential.class)

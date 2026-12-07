@@ -16,6 +16,8 @@
 
 package sonia.scm.repository.spi;
 
+import org.eclipse.jgit.transport.RemoteRefUpdate;
+import io.micrometer.core.instrument.MeterRegistry;
 import com.google.common.base.Stopwatch;
 import com.google.inject.assistedinject.Assisted;
 import jakarta.inject.Inject;
@@ -50,6 +52,7 @@ import sonia.scm.repository.Tag;
 import sonia.scm.repository.api.MirrorCommandBuilder;
 import sonia.scm.repository.api.MirrorCommandResult;
 import sonia.scm.repository.api.MirrorCommandResult.ResultType;
+import sonia.scm.repository.api.MirrorFailureReason;
 import sonia.scm.repository.api.MirrorFilter;
 import sonia.scm.repository.api.MirrorFilter.Result;
 import sonia.scm.repository.spi.LfsLoader.LfsLoaderLogger;
@@ -77,6 +80,7 @@ import static org.eclipse.jgit.lib.RefUpdate.Result.NEW;
 import static sonia.scm.repository.api.MirrorCommandResult.ResultType.FAILED;
 import static sonia.scm.repository.api.MirrorCommandResult.ResultType.OK;
 import static sonia.scm.repository.api.MirrorCommandResult.ResultType.REJECTED_UPDATES;
+import static sonia.scm.repository.spi.MirrorCommand.metricsRepositoryTags;
 
 /**
  * Implementation of the mirror command for git.
@@ -103,6 +107,7 @@ public class GitMirrorCommand extends AbstractGitCommand implements MirrorComman
   private final GitWorkingCopyFactory workingCopyFactory;
   private final GitHeadModifier gitHeadModifier;
   private final GitRepositoryConfigStoreProvider storeProvider;
+  private final MeterRegistry registry;
   private final LfsLoader lfsLoader;
 
   @Inject
@@ -113,8 +118,10 @@ public class GitMirrorCommand extends AbstractGitCommand implements MirrorComman
                    GitWorkingCopyFactory workingCopyFactory,
                    GitHeadModifier gitHeadModifier,
                    GitRepositoryConfigStoreProvider storeProvider,
-                   LfsLoader lfsLoader) {
+                   LfsLoader lfsLoader,
+                   MeterRegistry registry) {
     super(context);
+    this.registry = registry;
     this.mirrorHttpConnectionProvider = mirrorHttpConnectionProvider;
     this.converterFactory = converterFactory;
     this.gitTagConverter = gitTagConverter;
@@ -183,6 +190,16 @@ public class GitMirrorCommand extends AbstractGitCommand implements MirrorComman
       transportConfigurer = new GitMirrorTransportConfigurer(mirrorHttpConnectionProvider, mirrorCommandRequest, mirrorLog);
     }
 
+    @Override
+    void observePush(Collection<RemoteRefUpdate> updates) {
+      for (var update : updates) {
+        if (update.getStatus() == RemoteRefUpdate.Status.OK) {
+          String metric = update.isDelete() ? "deleted" : "updated";
+          registry.counter(METRICS_PREFIX + "refs." + metric, metricsRepositoryTags(repository)).increment();
+        }
+      }
+    }
+
     MirrorCommandResult run() {
       try {
         return doUpdate();
@@ -190,7 +207,11 @@ public class GitMirrorCommand extends AbstractGitCommand implements MirrorComman
         result = FAILED;
         LOG.info("got exception while trying to synchronize mirror for repository {}", context.getRepository(), e);
         mirrorLog.add("failed to synchronize: " + e.getMessage());
-        return new MirrorCommandResult(FAILED, mirrorLog.getLog(), stopwatch.stop().elapsed(), lfsUpdateResult);
+        MirrorFailureReason reason = transportConfigurer.failureReason(e);
+        if (reason == MirrorFailureReason.PROXY) {
+          mirrorLog.add("The proxy refused the HTTP(S) tunnel to the mirror source. Check the proxy settings and access rules.");
+        }
+        return new MirrorCommandResult(FAILED, mirrorLog.getLog(), stopwatch.stop().elapsed(), lfsUpdateResult, reason);
       }
     }
 
@@ -429,9 +450,13 @@ public class GitMirrorCommand extends AbstractGitCommand implements MirrorComman
         this.refType = refType;
       }
 
-      private Optional<ObjectId> handleRef(Function<GitMirrorRefUpdate, Result> filter) {
+      private Optional<ObjectId> handleRef(Function<GitMirrorRefUpdate, Result<?>> filter) {
         LOG.trace("Handling {}", ref.getLocalName());
-        Result filterResult = filter.apply(ref);
+        Result<?> filterResult = filter.apply(ref);
+        if (!ref.isUnchanged() && !filterResult.isAccepted()) {
+          String category = filterResult.getRejectionReason().map(Enum::name).map(s -> s.toLowerCase(Locale.ROOT)).orElse("unknown");
+          registry.counter(METRICS_PREFIX + "refs.rejected", metricsRepositoryTags(repository).and("reason", category)).increment();
+        }
         try {
           String referenceName = ref.getLocalName().substring("refs/".length() + refType.refPath.length());
           if (filterResult.isRemovalRequested()) {
@@ -457,7 +482,7 @@ public class GitMirrorCommand extends AbstractGitCommand implements MirrorComman
         return empty();
       }
 
-      private Result testFilterForBranch() {
+      private Result<?> testFilterForBranch() {
         try {
           return filter.acceptBranch(filterContext.getBranchUpdate(ref.getLocalName()));
         } catch (Exception e) {
@@ -472,7 +497,7 @@ public class GitMirrorCommand extends AbstractGitCommand implements MirrorComman
         mirrorLog.add("mirror may be damaged");
       }
 
-      private void handleRejectedRef(String referenceName, Result filterResult) throws IOException {
+      private void handleRejectedRef(String referenceName, Result<?> filterResult) throws IOException {
         if (result != FAILED) {
           result = REJECTED_UPDATES;
         }
@@ -502,7 +527,7 @@ public class GitMirrorCommand extends AbstractGitCommand implements MirrorComman
         }
       }
 
-      private Result testFilterForTag() {
+      private Result<?> testFilterForTag() {
         try {
           return filter.acceptTag(filterContext.getTagUpdate(ref.getLocalName()));
         } catch (Exception e) {
@@ -510,7 +535,7 @@ public class GitMirrorCommand extends AbstractGitCommand implements MirrorComman
         }
       }
 
-      private Result handleExceptionFromFilter(Exception e) {
+      private Result<?> handleExceptionFromFilter(Exception e) {
         LOG.warn("got exception from filter for ref {} in repository {}", ref.getLocalName(), GitMirrorCommand.this.repository, e);
         mirrorLog.add("! got error checking filter for update: " + e.getMessage());
         return Result.reject("exception in filter");

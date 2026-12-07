@@ -17,13 +17,16 @@
 package sonia.scm.repository.api;
 
 import com.google.common.annotations.Beta;
+import lombok.Getter;
 
 import java.time.Duration;
 import java.util.List;
 
 @Beta
+@Getter
 public final class MirrorCommandResult {
 
+  private final MirrorFailureReason failureReason;
   private final ResultType result;
   private final List<String> log;
   private final Duration duration;
@@ -34,26 +37,16 @@ public final class MirrorCommandResult {
   }
 
   public MirrorCommandResult(ResultType result, List<String> log, Duration duration, LfsUpdateResult lfsUpdateResult) {
+    this(result, log, duration, lfsUpdateResult, MirrorFailureReason.UNKNOWN);
+  }
+
+  public MirrorCommandResult(ResultType result, List<String> log, Duration duration, LfsUpdateResult lfsUpdateResult,
+                             MirrorFailureReason failureReason) {
+    this.failureReason = failureReason;
     this.result = result;
     this.log = log;
     this.duration = duration;
     this.lfsUpdateResult = lfsUpdateResult;
-  }
-
-  public ResultType getResult() {
-    return result;
-  }
-
-  public List<String> getLog() {
-    return log;
-  }
-
-  public Duration getDuration() {
-    return duration;
-  }
-
-  public LfsUpdateResult getLfsUpdateResult() {
-    return lfsUpdateResult;
   }
 
   public enum ResultType {
@@ -62,6 +55,7 @@ public final class MirrorCommandResult {
     FAILED
   }
 
+  @Getter
   public static class LfsUpdateResult {
     private int overallCount = 0;
     private int failureCount = 0;
@@ -72,14 +66,6 @@ public final class MirrorCommandResult {
 
     public void increaseFailureCount() {
       failureCount++;
-    }
-
-    public int getOverallCount() {
-      return overallCount;
-    }
-
-    public int getFailureCount() {
-      return failureCount;
     }
 
     public boolean hasFailures() {

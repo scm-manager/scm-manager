@@ -16,8 +16,9 @@
 
 package sonia.scm.repository.spi;
 
-import com.google.inject.util.Providers;
+import sonia.scm.repository.api.MirrorFailureReason;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import com.google.inject.util.Providers;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.junit.http.AppServer;
@@ -57,6 +58,7 @@ import sonia.scm.util.IOUtil;
 import javax.net.ssl.TrustManager;
 import java.io.File;
 import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -75,6 +77,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -109,7 +112,12 @@ public class GitMirrorCommandTest extends AbstractGitCommandTestBase {
   private final GitHeadModifier gitHeadModifier = mock(GitHeadModifier.class);
 
   private final GitRepositoryConfigStoreProvider storeProvider = mock(GitRepositoryConfigStoreProvider.class);
+  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private final LfsLoader lfsLoader = mock(LfsLoader.class);
+
+  private final HttpURLConnectionFactory httpConnectionFactory = spy(new HttpURLConnectionFactory(
+    new GlobalProxyConfiguration(new ScmConfiguration()), Providers.of(mock(TrustManager.class))
+  ));
 
   @Before
   public void bendContextToNewRepository() throws IOException, GitAPIException {
@@ -127,12 +135,7 @@ public class GitMirrorCommandTest extends AbstractGitCommandTestBase {
         new SimpleMeterRegistry()
       );
 
-    MirrorHttpConnectionProvider mirrorHttpConnectionProvider = new MirrorHttpConnectionProvider(
-      new HttpURLConnectionFactory(
-        new GlobalProxyConfiguration(new ScmConfiguration()),
-        Providers.of(mock(TrustManager.class))
-      )
-    );
+    MirrorHttpConnectionProvider mirrorHttpConnectionProvider = new MirrorHttpConnectionProvider(httpConnectionFactory);
 
     command = new GitMirrorCommand(
       emptyContext,
@@ -142,7 +145,7 @@ public class GitMirrorCommandTest extends AbstractGitCommandTestBase {
       workingCopyFactory,
       gitHeadModifier,
       storeProvider,
-      lfsLoader);
+      lfsLoader, registry);
   }
 
   @After
@@ -157,6 +160,12 @@ public class GitMirrorCommandTest extends AbstractGitCommandTestBase {
     MirrorCommandResult result = callMirrorCommand();
 
     assertThat(result.getResult()).isEqualTo(OK);
+    assertThat(
+      registry.get("scm.repository.mirror.sync.refs.updated")
+        .tag("repository_type", "git")
+        .counter()
+        .count()
+    ).isEqualTo(11);
     assertThat(result.getLog()).contains("Branches:")
       .contains("- 000000000..fcd0ef183 master (new)")
       .contains("- 000000000..3f76a12f0 test-branch (new)")
@@ -1281,6 +1290,33 @@ public class GitMirrorCommandTest extends AbstractGitCommandTestBase {
   }
 
   @Test
+  public void shouldReportProxyTunnelRefusalInMirrorLog() throws Exception {
+    HttpURLConnection connection = mock(HttpURLConnection.class);
+    when(connection.getResponseCode()).thenThrow(new IOException(
+      "Unable to tunnel through proxy. Proxy returns \"HTTP/1.1 403 Forbidden\""
+    ));
+    doReturn(connection).when(httpConnectionFactory).create(any(), any());
+
+    MirrorCommandResult result = callMirrorCommand("https://source.example/git", ACCEPT_ALL);
+
+    assertThat(result.getResult()).isEqualTo(FAILED);
+    assertThat(result.getFailureReason()).isEqualTo(MirrorFailureReason.PROXY);
+    assertThat(result.getLog()).contains("The proxy refused the HTTP(S) tunnel to the mirror source. Check the proxy settings and access rules.");
+  }
+
+  @Test
+  public void shouldClassifyForbiddenResponseFromSourceAsAuthorizationFailure() throws Exception {
+    HttpURLConnection connection = mock(HttpURLConnection.class);
+    when(connection.getResponseCode()).thenReturn(403);
+    doReturn(connection).when(httpConnectionFactory).create(any(), any());
+
+    MirrorCommandResult result = callMirrorCommand("https://source.example/git", ACCEPT_ALL);
+
+    assertThat(result.getFailureReason()).isEqualTo(MirrorFailureReason.AUTHORIZATION);
+    assertThat(result.getLog()).noneMatch(line -> line.contains("proxy"));
+  }
+
+  @Test
   public void shouldFailWithIncorrectCredentials() throws Exception {
     SimpleHttpServer simpleHttpServer = new SimpleHttpServer(Git.open(repositoryDirectory).getRepository());
     simpleHttpServer.start();
@@ -1292,6 +1328,7 @@ public class GitMirrorCommandTest extends AbstractGitCommandTestBase {
           createCredential("wrong", "credentials"));
 
       assertThat(result.getResult()).isEqualTo(FAILED);
+      assertThat(result.getFailureReason()).isEqualTo(MirrorFailureReason.AUTHENTICATION);
     } finally {
       simpleHttpServer.stop();
     }

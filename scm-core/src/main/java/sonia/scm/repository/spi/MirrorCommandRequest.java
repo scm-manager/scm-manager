@@ -37,7 +37,7 @@ import static java.util.Collections.unmodifiableCollection;
  */
 public final class MirrorCommandRequest {
 
-  private static LogCallback NO_OP_CALLBACK = new LogCallback() {
+  private static final LogCallback NO_OP_CALLBACK = new LogCallback() {
     @Override
     public void stepStarted(String step, int totalWork) {
 
@@ -57,7 +57,7 @@ public final class MirrorCommandRequest {
   private String sourceUrl;
   private Collection<Credential> credentials = emptyList();
   private List<PublicKey> publicKeys = emptyList();
-  private MirrorFilter filter = new MirrorFilter() {};
+  private MirrorFilter<?> filter = new MirrorFilter<NO_REJECTS>() {};
 
   @Nullable
   private ProxyConfiguration proxyConfiguration;
@@ -90,11 +90,12 @@ public final class MirrorCommandRequest {
     this.credentials = credentials;
   }
 
-  public MirrorFilter getFilter() {
+  @SuppressWarnings("java:S1452") // there's no way to tell what filter we will have
+  public MirrorFilter<?> getFilter() {
     return filter;
   }
 
-  public void setFilter(MirrorFilter filter) {
+  public void setFilter(MirrorFilter<?> filter) {
     this.filter = filter;
   }
 
@@ -155,4 +156,6 @@ public final class MirrorCommandRequest {
   public Optional<ProxyConfiguration> getProxyConfiguration() {
     return Optional.ofNullable(proxyConfiguration);
   }
+
+  private enum NO_REJECTS {}
 }

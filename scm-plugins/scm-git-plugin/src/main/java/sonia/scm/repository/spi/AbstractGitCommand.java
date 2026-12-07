@@ -157,6 +157,10 @@ class AbstractGitCommand {
       push(false, refSpecs);
     }
 
+    void observePush(Collection<RemoteRefUpdate> updates) {
+      // Mirror commands observe confirmed destination changes.
+    }
+
     void forcePush(String... refSpecs) {
       push(true, refSpecs);
     }
@@ -179,6 +183,7 @@ class AbstractGitCommand {
         if (remoteUpdates.isEmpty()) {
           throw new InternalRepositoryException(repository, "push created no update");
         }
+        observePush(remoteUpdates);
         remoteUpdates
           .stream()
           .filter(remoteRefUpdate -> !ACCEPTED_UPDATE_STATUS.contains(remoteRefUpdate.getStatus()))

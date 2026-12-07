@@ -1,0 +1,2 @@
+- type: added
+  description: Report proxy tunnel refusals in the Git mirror log and synchronization failure metrics

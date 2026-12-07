@@ -16,6 +16,7 @@
 
 package sonia.scm.web;
 
+import java.net.HttpURLConnection;
 import jakarta.inject.Inject;
 import org.eclipse.jgit.transport.http.HttpConnection;
 import org.eclipse.jgit.transport.http.HttpConnectionFactory;
@@ -44,7 +45,11 @@ public class ScmHttpConnectionFactory implements HttpConnectionFactory {
 
   @Override
   public HttpConnection create(URL url) throws IOException {
-    return new WrappedHttpUrlConnection(connectionFactory.create(url, options));
+    return wrap(connectionFactory.create(url, options));
+  }
+
+  protected HttpConnection wrap(HttpURLConnection connection) {
+    return new WrappedHttpUrlConnection(connection);
   }
 
   @Override

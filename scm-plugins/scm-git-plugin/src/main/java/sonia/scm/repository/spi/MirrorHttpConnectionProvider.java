@@ -16,6 +16,10 @@
 
 package sonia.scm.repository.spi;
 
+import java.net.HttpURLConnection;
+import java.util.function.IntConsumer;
+import org.eclipse.jgit.transport.http.HttpConnection;
+import org.eclipse.jgit.transport.http.WrappedHttpUrlConnection;
 import jakarta.inject.Inject;
 import org.eclipse.jgit.transport.http.HttpConnectionFactory;
 import org.slf4j.Logger;
@@ -49,6 +53,11 @@ class MirrorHttpConnectionProvider {
   }
 
   public HttpConnectionFactory createHttpConnectionFactory(MirrorCommandRequest mirrorCommandRequest, MirrorLogWithCallback log) {
+    return createHttpConnectionFactory(mirrorCommandRequest, log, ignored -> {});
+  }
+
+  HttpConnectionFactory createHttpConnectionFactory(MirrorCommandRequest mirrorCommandRequest, MirrorLogWithCallback log,
+                                                    IntConsumer responseCode) {
     HttpConnectionOptions options = new HttpConnectionOptions();
 
     mirrorCommandRequest.getCredential(Pkcs12ClientCertificateCredential.class)
@@ -63,7 +72,20 @@ class MirrorHttpConnectionProvider {
       });
     options.addRequestProperty(HttpUtil.HEADER_USERAGENT, "git-lfs/2");
 
-    return new ScmHttpConnectionFactory(httpURLConnectionFactory, options);
+    return new ScmHttpConnectionFactory(httpURLConnectionFactory, options) {
+      @Override
+      protected HttpConnection wrap(HttpURLConnection connection) {
+        responseCode.accept(0);
+        return new WrappedHttpUrlConnection(connection) {
+          @Override
+          public int getResponseCode() throws IOException {
+            int code = super.getResponseCode();
+            responseCode.accept(code);
+            return code;
+          }
+        };
+      }
+    };
   }
 
   private KeyManager[] createKeyManagers(Pkcs12ClientCertificateCredential credential, MirrorLogWithCallback log) {

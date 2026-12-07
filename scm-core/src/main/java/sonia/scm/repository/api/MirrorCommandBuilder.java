@@ -83,7 +83,7 @@ public final class MirrorCommandBuilder {
     return this;
   }
 
-  public MirrorCommandBuilder setFilter(MirrorFilter filter) {
+  public MirrorCommandBuilder setFilter(MirrorFilter<?> filter) {
     request.setFilter(filter);
     return this;
   }
@@ -100,7 +100,7 @@ public final class MirrorCommandBuilder {
 
   /**
    * The callback that is set here will be called each time the log of the current process gets
-   * updated. The log is the same that will be returned by {@link MirrorCommandResult#getLog()}
+   * updated. The log is the same that will be returned by the {@link MirrorCommandResult}
    * when the process has finished.
    * @return This builder instance
    * @since 3.12.0
@@ -149,7 +149,7 @@ public final class MirrorCommandBuilder {
     List<String> log = new ArrayList<>();
     log.add("Pulling changes from " + request.getSourceUrl());
     log.addAll(result.getLog());
-    return new MirrorCommandResult(result.getResult(), log, result.getDuration(), result.getLfsUpdateResult());
+    return new MirrorCommandResult(result.getResult(), log, result.getDuration(), result.getLfsUpdateResult(), result.getFailureReason());
   }
 
   /**

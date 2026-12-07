@@ -16,6 +16,7 @@
 
 package sonia.scm.repository.spi;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
@@ -50,16 +51,19 @@ import java.util.HashSet;
 import java.util.Optional;
 
 import static java.util.Collections.emptyList;
+import static sonia.scm.repository.spi.MirrorCommand.METRICS_PREFIX;
 
 @Slf4j
 class LfsLoader {
 
   private static final Logger LOG = LoggerFactory.getLogger(LfsLoader.class);
 
+  private final MeterRegistry registry;
   private final LfsBlobStoreFactory lfsBlobStoreFactory;
 
   @Inject
-  LfsLoader(LfsBlobStoreFactory lfsBlobStoreFactory) {
+  LfsLoader(LfsBlobStoreFactory lfsBlobStoreFactory, MeterRegistry registry) {
+    this.registry = registry;
     this.lfsBlobStoreFactory = lfsBlobStoreFactory;
   }
 
@@ -204,6 +208,13 @@ class LfsLoader {
         if (lfsBlobStore.get(oid.name()) == null) {
           Path tempFilePath = loadLfsFile(lfsPointer);
           try {
+            registry.counter(METRICS_PREFIX + "lfs.objects", "repository_type", "git").increment();
+            try {
+              long bytes = Files.size(tempFilePath);
+              registry.counter(METRICS_PREFIX + "lfs.transferred.bytes", "repository_type", "git").increment(bytes);
+            } catch (IOException e) {
+              LOG.debug("Could not measure downloaded LFS payload", e);
+            }
             storeLfsBlob(oid, tempFilePath, lfsBlobStore);
           } finally {
             Files.delete(tempFilePath);

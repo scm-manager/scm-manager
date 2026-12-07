@@ -16,6 +16,7 @@
 
 package sonia.scm.repository.spi;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import com.google.inject.Inject;
 import sonia.scm.net.GlobalProxyConfiguration;
 import sonia.scm.plugin.Extension;
@@ -32,6 +33,7 @@ public class SvnRepositoryServiceResolver implements RepositoryServiceResolver {
   private final SvnRepositoryHandler handler;
   private final SvnWorkingCopyFactory workingCopyFactory;
   private final HookContextFactory hookContextFactory;
+  private final MeterRegistry registry;
   private final TrustManager trustManager;
   private final GlobalProxyConfiguration globalProxyConfiguration;
 
@@ -40,7 +42,8 @@ public class SvnRepositoryServiceResolver implements RepositoryServiceResolver {
                                       SvnWorkingCopyFactory workingCopyFactory,
                                       HookContextFactory hookContextFactory,
                                       TrustManager trustManager,
-                                      GlobalProxyConfiguration globalProxyConfiguration) {
+                                      GlobalProxyConfiguration globalProxyConfiguration, MeterRegistry registry) {
+    this.registry = registry;
     this.handler = handler;
     this.workingCopyFactory = workingCopyFactory;
     this.hookContextFactory = hookContextFactory;
@@ -54,7 +57,7 @@ public class SvnRepositoryServiceResolver implements RepositoryServiceResolver {
 
     if (SvnRepositoryHandler.TYPE_NAME.equalsIgnoreCase(repository.getType())) {
       provider = new SvnRepositoryServiceProvider(
-        handler, repository, workingCopyFactory, hookContextFactory, trustManager, globalProxyConfiguration
+        handler, repository, workingCopyFactory, hookContextFactory, trustManager, globalProxyConfiguration, registry
       );
     }
 
