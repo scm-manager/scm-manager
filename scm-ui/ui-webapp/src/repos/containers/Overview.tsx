@@ -94,6 +94,7 @@ const useOverviewData = () => {
 };
 
 type RepositoriesProps = {
+  baseUrl: string;
   namespaces?: NamespaceCollection;
   repositories?: RepositoryCollection;
   search?: string;
@@ -104,6 +105,7 @@ type RepositoriesProps = {
 };
 
 const Repositories: FC<RepositoriesProps> = ({
+  baseUrl,
   namespaces,
   repositories,
   hasTopExtension,
@@ -140,12 +142,7 @@ const Repositories: FC<RepositoriesProps> = ({
       return (
         <>
           <RepositoryList repositories={repositories._embedded.repositories} namespaces={namespaces} />
-          <LinkPaginator
-            collection={repositories}
-            page={page}
-            filter={search}
-            baseUrl={REPOSITORY_COLLECTION_BASE_ROUTE}
-          />
+          <LinkPaginator collection={repositories} page={page} filter={search} baseUrl={baseUrl} />
         </>
       );
     } else {
@@ -229,6 +226,7 @@ const Overview: FC = () => {
     }
   };
 
+  const baseUrl = namespace ? `${REPOSITORY_COLLECTION_BASE_ROUTE}/${namespace}` : REPOSITORY_COLLECTION_BASE_ROUTE;
   const createLink = namespace ? `/repos/create/?namespace=${namespace}` : "/repos/create/";
   return (
     <Page
@@ -254,7 +252,7 @@ const Overview: FC = () => {
               groups={namespacesToRender}
               groupSelected={namespaceSelected}
               groupAriaLabelledby="select-namespace"
-              link={namespace ? `repos/${namespace}` : "repos"}
+              link={baseUrl}
               createLink={createLink}
               label={t("overview.createButton")}
               testId="repository-overview"
@@ -290,6 +288,7 @@ const Overview: FC = () => {
               ) : null}
             </KeyboardSubIterator>
             <Repositories
+              baseUrl={baseUrl}
               namespaces={namespaces}
               repositories={repositories}
               search={search}
