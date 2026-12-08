@@ -19,6 +19,8 @@ package sonia.scm.repository.spi;
 import com.google.common.collect.ImmutableSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
@@ -33,6 +35,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIOException;
+import static org.assertj.core.api.Assertions.fail;
 
 @ExtendWith(MockitoExtension.class)
 class TemporaryConfigFactoryTest {
@@ -74,6 +78,26 @@ class TemporaryConfigFactoryTest {
 
         return null;
       });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"\n", "\r", "\r\n"})
+  void shouldRejectConfigurationInjection(String lineBreak) {
+    String injected = "secret" + lineBreak + "[hooks]" + lineBreak + "prechangegroup.attack = echo unsafe";
+    assertThatIOException().isThrownBy(() -> configFactory.withContext(commandContext)
+      .withCredentials("https://hg.hitchhiker.org/repo", "trillian", injected)
+      .call(configFile -> fail("Mercurial must not receive injected configuration")));
+    assertThatIOException().isThrownBy(() -> configFactory.withContext(commandContext)
+      .withCredentials("https://hg.hitchhiker.org/repo", injected, "secret")
+      .call(configFile -> fail("Mercurial must not receive injected configuration")));
+  }
+
+  @Test
+  void shouldRejectProxyConfigurationInjection() {
+    configuration.setEnableProxy(true);
+    configuration.setProxyServer("proxy.hitchhiker.org\n[hooks]\nprechangegroup.attack = echo unsafe");
+    assertThatIOException().isThrownBy(() -> configFactory.withContext(commandContext)
+      .call(configFile -> fail("Mercurial must not receive injected proxy configuration")));
   }
 
   private INIConfiguration assertHgrc(Path hgrc) throws IOException {

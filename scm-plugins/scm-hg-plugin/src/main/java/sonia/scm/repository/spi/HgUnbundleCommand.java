@@ -64,6 +64,9 @@ public class HgUnbundleCommand implements UnbundleCommand {
     }
 
     unbundleRepositoryFromRequest(request, repositoryDir);
+    // Uploaded configuration can enable hooks or extensions with service account privileges.
+    Files.deleteIfExists(hgDir.resolve("hgrc"));
+    Files.deleteIfExists(hgDir.resolve("hgrc-not-shared"));
     fireHookEvent(request);
     return new UnbundleResponse(0);
   }

@@ -105,6 +105,16 @@ public class TemporaryConfigFactory {
         applyProxyConfiguration(hgrc);
       }
 
+      // Mercurial configuration has no escaping for embedded line breaks.
+      for (INISection section : hgrc.getSections()) {
+        for (String key : section.getParameterKeys()) {
+          String value = section.getParameter(key);
+          if (value != null && (value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0)) {
+            throw new IOException("Mercurial configuration values must not contain line breaks");
+          }
+        }
+      }
+
       INIConfigurationWriter writer = new INIConfigurationWriter();
       writer.write(hgrc, file);
     }
