@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.12.4] - 2026-12-08
+### Fixed
+- Hook injection in Mercurial repository imports from URL or dump (thanks to Ozgun Kultekin for discovering and reporting this vulnerability)
+
 ## [3.12.3] - 2026-11-23
 ### Fixed
 - Update of Docker base images to fix CVE-2026–114938 (Java4Shell)
@@ -1922,3 +1926,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [3.12.1]: https://scm-manager.org/download/3.12.1
 [3.12.2]: https://scm-manager.org/download/3.12.2
 [3.12.3]: https://scm-manager.org/download/3.12.3
+[3.12.4]: https://scm-manager.org/download/3.12.4
