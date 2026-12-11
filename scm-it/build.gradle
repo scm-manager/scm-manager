@@ -55,7 +55,7 @@ dependencies {
   testImplementation libs.jacksonJaxbAnnotations
 
   testImplementation libs.junitPioneer
-  testImplementation 'org.eclipse.parsson:parsson:1.1.7'
+  testImplementation 'org.eclipse.parsson:parsson:1.1.9'
 
   itWebApp project(path: ':scm-webapp', configuration: 'webapp')
   itPlugin project(path: ':scm-plugins:scm-integration-test-plugin', configuration: 'smp')
