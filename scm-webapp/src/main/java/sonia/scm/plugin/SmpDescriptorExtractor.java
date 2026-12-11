@@ -40,6 +40,6 @@ class SmpDescriptorExtractor {
     } catch (JAXBException e) {
       throw new IOException("failed to read descriptor file META-INF/scm/plugin.xml from plugin", e);
     }
-    throw new IOException("Missing plugin descriptor META-INF/scm/plugin.xml in download package");
+    throw new IOException("Missing plugin descriptor META-INF/scm/plugin.xml in download package " + file.toAbsolutePath());
   }
 }

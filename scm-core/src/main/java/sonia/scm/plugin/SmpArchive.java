@@ -45,24 +45,22 @@ public final class SmpArchive {
 
   private final ByteSource archive;
   private final ZipInputStreamFactory zipInputStreamFactory;
+  private final String sourceName;
   private InstalledPluginDescriptor plugin;
 
-  public SmpArchive(ByteSource archive) {
-    this(archive, source -> new ZipInputStream(archive.openStream(), StandardCharsets.UTF_8));
+  public SmpArchive(ByteSource archive, String sourceName) {
+    this(archive, source -> new ZipInputStream(archive.openStream(), StandardCharsets.UTF_8), sourceName);
   }
 
   @VisibleForTesting
-  SmpArchive(ByteSource archive, ZipInputStreamFactory zipInputStreamFactory) {
+  SmpArchive(ByteSource archive, ZipInputStreamFactory zipInputStreamFactory, String sourceName) {
     this.archive = archive;
     this.zipInputStreamFactory = zipInputStreamFactory;
-  }
-
-  public static SmpArchive create(ByteSource archive) {
-    return new SmpArchive(archive);
+    this.sourceName = sourceName;
   }
 
   public static SmpArchive create(URL archive) {
-    return create(Resources.asByteSource(archive));
+    return new SmpArchive(Resources.asByteSource(archive), archive.toString());
   }
 
   public static SmpArchive create(Path archive) {
@@ -70,7 +68,7 @@ public final class SmpArchive {
   }
 
   public static SmpArchive create(File archive) {
-    return create(Files.asByteSource(archive));
+    return new SmpArchive(Files.asByteSource(archive), archive.getAbsolutePath());
   }
 
   private static String getPath(ZipEntry entry) {
@@ -92,7 +90,8 @@ public final class SmpArchive {
         String fileName = ze.getName();
         File file = new File(target, fileName);
         if (!IOUtil.isChild(target, file)) {
-          throw new PluginException("smp contains illegal path, which tries to escape from the plugin directory: " + fileName);
+          throw new PluginException("smp contains illegal path, which tries to escape from the plugin directory: " +
+            fileName);
         }
 
         IOUtil.mkdirs(file.getParentFile());
@@ -123,13 +122,11 @@ public final class SmpArchive {
       }
 
       if (Strings.isNullOrEmpty(info.getName())) {
-        throw new PluginException(
-          "could not find name in plugin descriptor");
+        throw new PluginException("could not find name in plugin descriptor");
       }
 
       if (Strings.isNullOrEmpty(info.getVersion())) {
-        throw new PluginException(
-          "could not find version in plugin descriptor");
+        throw new PluginException("could not find version in plugin descriptor");
       }
     }
 
@@ -154,6 +151,8 @@ public final class SmpArchive {
       }
 
       zis.closeEntry();
+    } catch (IOException e) {
+      throw new IOException("failed reading plugin descriptor archive for plugin " + sourceName, e);
     } finally {
       if (zis != null) {
         zis.reallyClose();

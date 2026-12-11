@@ -103,7 +103,7 @@ class SmpArchiveTest {
     ZipEntry entry = mock(ZipEntry.class);
     when(zis.getNextEntry()).thenReturn(entry);
     when(entry.getName()).thenReturn("../../plugin.xml");
-    SmpArchive smp = new SmpArchive(ByteSource.empty(), source -> zis);
+    SmpArchive smp = new SmpArchive(ByteSource.empty(), source -> zis, "test");
     File directory = tempDir.resolve("one").resolve("two").resolve("three").toFile();
     assertThat(directory.mkdirs()).isTrue();
     assertThrows(PluginException.class, () -> smp.extract(directory));
