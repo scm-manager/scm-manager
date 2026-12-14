@@ -53,6 +53,10 @@ public class CliProcessor {
       cli.getCommandSpec().addSubcommand(c.getName(), commandline);
     }
     cli.addSubcommand(AutoComplete.GenerateCompletion.class);
+
+    // arguments starting with @path would be read from the server file system and echoed in the error text
+    cli.setExpandAtFiles(false);
+
     cli.setErr(context.getStderr());
     cli.setOut(context.getStdout());
     cli.setExecutionExceptionHandler(exceptionHandlerFactory.createExecutionExceptionHandler(context.getLocale().getLanguage()));
