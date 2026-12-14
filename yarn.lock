@@ -1196,17 +1196,17 @@
     debug "^3.1.0"
     lodash.once "^4.1.1"
 
-"@date-fns/tz@^1.4.1":
+"@date-fns/tz@^1.5.0":
   version "1.5.0"
   resolved "https://registry.yarnpkg.com/@date-fns/tz/-/tz-1.5.0.tgz#e9e79b7583f0b1322c53db884a0112551095e3f3"
   integrity sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg==
 
 "@daypicker/react@^10.0.2":
-  version "10.0.2"
-  resolved "https://registry.yarnpkg.com/@daypicker/react/-/react-10.0.2.tgz#263513f0b76538f1a6d6fa8bdc9667d4fec420d9"
-  integrity sha512-Z/gvGXnc/xjRr5Z6l9OhIey00C7kwbIyJ85Pff9B9EWDkjTlkTQztB3qeylmGJDQ9xmxRJUV1W+02rskqarUBw==
+  version "10.0.3"
+  resolved "https://registry.yarnpkg.com/@daypicker/react/-/react-10.0.3.tgz#d9fea1fbbd1fe1b325626c14dc4c782fd0d13680"
+  integrity sha512-utFwEaHXWfmd4YoBNuSNZVfLxhTwngDVj94lAYworGV0y1uXEQ8GIvpAN8c1z5GydpUb0REBLE0bS8AbtbFEgA==
   dependencies:
-    react-day-picker "10.0.2"
+    react-day-picker "10.0.3"
 
 "@discoveryjs/json-ext@0.5.7", "@discoveryjs/json-ext@^0.5.0":
   version "0.5.7"
@@ -12899,12 +12899,12 @@ react-aria@^3.48.0:
     react-stately "3.50.0"
     use-sync-external-store "^1.6.0"
 
-react-day-picker@10.0.2:
-  version "10.0.2"
-  resolved "https://registry.yarnpkg.com/react-day-picker/-/react-day-picker-10.0.2.tgz#0bc95cb1ff49c31a65aefe2e3aa5ed44dba4fa4a"
-  integrity sha512-QetiKtZWE9Uaw/pM/SYNv6WPYOTRnSJ2puL0GgwkmUFMIwiY0dtjH1W4B7DOVXVNQM0ZOClGpH/heOfBSzWeiA==
+react-day-picker@10.0.3:
+  version "10.0.3"
+  resolved "https://registry.yarnpkg.com/react-day-picker/-/react-day-picker-10.0.3.tgz#02a5791610b4254681fbcb3429e5b6687366ea4c"
+  integrity sha512-FIKiz+fa1xZfxaPV16vTuVwFMjGh+XCNcRNVht7wIyXjHUc+9ITlWAB5AqfuTMbAo0RKsl/9Vp0coWPJjVxBAA==
   dependencies:
-    "@date-fns/tz" "^1.4.1"
+    "@date-fns/tz" "^1.5.0"
     date-fns "^4.1.0"
 
 react-diff-view@3.3.3:
