@@ -51,6 +51,8 @@ guiceAssistedinject = { module = "com.google.inject.extensions:guice-assistedinj
 # rest api
 jaxRs = { module = "jakarta.ws.rs:jakarta.ws.rs-api", version = "3.1.0" }
 resteasyCore = { module = "org.jboss.resteasy:resteasy-core", version.ref = "resteasy" }
+resteasyCoreSpi = { module = "org.jboss.resteasy:resteasy-core-spi", version.ref = "resteasy" }
+resteasyCdi = { module = "org.jboss.resteasy:resteasy-cdi", version.ref = "resteasy" }
 resteasyJaxbProvider = { module = "org.jboss.resteasy:resteasy-jaxb-provider", version.ref = "resteasy" }
 resteasyJackson2Provider = { module = "org.jboss.resteasy:resteasy-jackson2-provider", version.ref = "resteasy" }
 resteasyMultiartProvider = { module = "org.jboss.resteasy:resteasy-multipart-provider", version.ref = "resteasy" }

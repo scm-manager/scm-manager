@@ -71,7 +71,20 @@ dependencies {
 
     // rest api
     api libs.jaxRs
-    api libs.resteasyCore
+    [
+      libs.resteasyCore,
+      libs.resteasyCoreSpi,
+      libs.resteasyCdi,
+      libs.resteasyJaxbProvider,
+      libs.resteasyJackson2Provider,
+      libs.resteasyMultiartProvider,
+      libs.resteasyServletInitializer,
+      libs.resteasyValidatorProvider
+    ].each { resteasyModule ->
+      api(resteasyModule) {
+        version { strictly libs.versions.resteasy.get() }
+      }
+    }
 
     // json
     api(libs.jacksonCore) {
