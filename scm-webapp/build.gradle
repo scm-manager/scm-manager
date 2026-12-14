@@ -79,7 +79,7 @@ dependencies {
   implementation libs.bouncycastleProv
   implementation libs.bouncycastlePkix
 
-  implementation 'org.pgpainless:pgpainless-core:1.7.6'
+  implementation 'org.pgpainless:pgpainless-core:1.7.8'
   constraints {
     implementation 'org.bouncycastle:bcprov-jdk18on:1.84'
     implementation 'org.bouncycastle:bcpg-jdk18on:1.84'
