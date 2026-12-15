@@ -23,10 +23,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Answers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import sonia.scm.ScmConstraintViolationException;
 import sonia.scm.event.ScmEventBus;
 import sonia.scm.repository.Repository;
 import sonia.scm.repository.RepositoryHandler;
@@ -53,6 +57,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static sonia.scm.repository.api.Command.PULL;
 
@@ -86,8 +91,9 @@ class FromUrlImporterTest {
 
   private PullResponse mockedResponse = new PullResponse();
 
-  @BeforeEach
-  void setUpMocks() {
+  private void setUpImport() {
+    mockSubject();
+    setUpRepositoryType();
     when(serviceFactory.create(any(Repository.class))).thenReturn(service);
     when(loggerFactory.createLogger()).thenReturn(logger);
     when(manager.create(any(), any())).thenAnswer(
@@ -102,8 +108,7 @@ class FromUrlImporterTest {
     when(service.getPullCommand()).thenReturn(pullCommandBuilder);
   }
 
-  @BeforeEach
-  void setUpRepositoryType() {
+  private void setUpRepositoryType() {
     RepositoryHandler repositoryHandler = mock(RepositoryHandler.class);
     when(manager.getHandler(repository.getType())).thenReturn(repositoryHandler);
     RepositoryType repositoryType = mock(RepositoryType.class);
@@ -111,8 +116,7 @@ class FromUrlImporterTest {
     when(repositoryType.getSupportedCommands()).thenReturn(singleton(PULL));
   }
 
-  @BeforeEach
-  void mockSubject() {
+  private void mockSubject() {
     ThreadContext.bind(subject);
     when(subject.getPrincipal()).thenReturn("trillian");
   }
@@ -127,18 +131,20 @@ class FromUrlImporterTest {
 
     @BeforeEach
     void mockImportResult() throws IOException {
+      setUpImport();
       when(pullCommandBuilder.pull(anyString())).thenAnswer(invocation -> mockedResponse);
     }
 
-    @Test
-    void shouldPullChangesFromRemoteUrl() throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"http://example.org/repository.git", "https://example.org/repository.git"})
+    void shouldPullChangesFromRemoteUrl(String importUrl) throws IOException {
       FromUrlImporter.RepositoryImportParameters parameters = new FromUrlImporter.RepositoryImportParameters();
-      parameters.setImportUrl("https://scm-manager.org/scm/repo/scmadmin/scm-manager.git");
+      parameters.setImportUrl(importUrl);
 
       Repository createdRepository = importer.importFromUrl(parameters, repository);
 
       assertThat(createdRepository.getNamespace()).isEqualTo("created");
-      verify(pullCommandBuilder).pull("https://scm-manager.org/scm/repo/scmadmin/scm-manager.git");
+      verify(pullCommandBuilder).pull(importUrl);
       verify(logger).finished();
       verify(eventBus).post(argThat(
         event -> {
@@ -206,8 +212,21 @@ class FromUrlImporterTest {
     }
   }
 
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = {"file:///example/repository", "/example/repository", "ssh://example.org/repository"})
+  void shouldRejectUnsupportedUrlBeforeCreatingRepository(String importUrl) {
+    FromUrlImporter.RepositoryImportParameters parameters = new FromUrlImporter.RepositoryImportParameters();
+    parameters.setImportUrl(importUrl);
+
+    assertThrows(ScmConstraintViolationException.class, () -> importer.importFromUrl(parameters, repository));
+
+    verifyNoInteractions(manager, serviceFactory, loggerFactory, eventBus);
+  }
+
   @Test
   void shouldThrowImportFailedEvent() throws IOException {
+    setUpImport();
     doThrow(TestException.class).when(pullCommandBuilder).pull(anyString());
     when(logger.started()).thenReturn(true);
 

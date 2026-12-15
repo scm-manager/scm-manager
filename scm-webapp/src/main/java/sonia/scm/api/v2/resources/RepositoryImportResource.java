@@ -372,6 +372,7 @@ public class RepositoryImportResource {
   @SuppressWarnings("java:S2160")
   public static class RepositoryImportFromUrlDto extends RepositoryDto implements ImportRepositoryFromUrlDto {
     @NotEmpty
+    @Pattern(regexp = FromUrlImporter.HTTP_OR_HTTPS_URL_PATTERN)
     private String importUrl;
     private String username;
     private String password;
