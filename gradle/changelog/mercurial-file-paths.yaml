@@ -1,0 +1,2 @@
+- type: fixed
+  description: Prevent command option injection through Mercurial repository file paths (thanks to Ozgun Kultekin for discovering and reporting this vulnerability)

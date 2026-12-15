@@ -52,13 +52,14 @@ public class HgCatCommand extends AbstractCommand implements CatCommand {
 
   @Override
   public InputStream getCatResultStream(CatCommandRequest request) throws IOException {
+    String file = HgFileArgument.literalPath(request.getPath());
     org.javahg.commands.CatCommand cmd =
       org.javahg.commands.CatCommand.on(open());
 
     cmd.rev(HgUtil.getRevision(request.getRevision()));
 
     try {
-      return cmd.execute(request.getPath());
+      return cmd.execute(file);
     } catch (ExecutionException e) {
       log.error("could not execute cat command", e);
       throw new InternalRepositoryException(ContextEntry.ContextBuilder.entity(getRepository()), "could not execute cat command", e);

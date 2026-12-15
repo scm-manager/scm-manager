@@ -19,12 +19,14 @@ package sonia.scm.repository.spi;
 import org.junit.Ignore;
 import org.junit.Test;
 import sonia.scm.NotFoundException;
+import sonia.scm.ScmConstraintViolationException;
 import sonia.scm.repository.InternalRepositoryException;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.Assert.assertEquals;
 
 public class HgCatCommandTest extends AbstractHgCommandTestBase {
@@ -52,6 +54,15 @@ public class HgCatCommandTest extends AbstractHgCommandTestBase {
 
     request.setPath("unknown");
     execute(request);
+  }
+
+  @Test
+  public void shouldRejectInvalidRepositoryPaths() {
+    for (String path : new String[]{"/a.txt", "../a.txt", "a\0.txt"}) {
+      CatCommandRequest request = new CatCommandRequest();
+      request.setPath(path);
+      assertThatThrownBy(() -> execute(request)).isInstanceOf(ScmConstraintViolationException.class);
+    }
   }
 
   @Test(expected = NotFoundException.class)

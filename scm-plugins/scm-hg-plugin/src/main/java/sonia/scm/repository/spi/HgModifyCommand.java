@@ -76,7 +76,8 @@ public class HgModifyCommand extends AbstractWorkingCopyCommand implements Modif
 
               @Override
               public void doScmDelete(String toBeDeleted) {
-                List<String> execute = RemoveCommand.on(workingRepository).execute(toBeDeleted);
+                String path = toScmPath(getTargetFile(toBeDeleted));
+                List<String> execute = RemoveCommand.on(workingRepository).execute(HgFileArgument.literalPath(path));
                 if (execute.isEmpty()) {
                   throw new ModificationFailedException(ContextEntry.ContextBuilder.entity("File", toBeDeleted).in(repository).build(), "Could not delete file from repository");
                 }
