@@ -1,2 +1,0 @@
-- type: fixed
-  description: Ungraceful handling of illegal cli argument leading to leaking sensitive information (thanks to Ozgun Kultekin for discovering and reporting this vulnerability)
