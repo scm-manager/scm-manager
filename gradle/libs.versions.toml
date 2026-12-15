@@ -29,7 +29,7 @@ yarn = "1.22.22"
 
 [libraries]
 # lombok
-lombok = { module = "org.projectlombok:lombok", version = "1.18.46" }
+lombok = { module = "org.projectlombok:lombok", version = "1.18.48" }
 
 # jakarta
 jakartaAnnotationApi = { module = "jakarta.annotation:jakarta.annotation-api", version = "2.1.1" }
