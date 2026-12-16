@@ -18,6 +18,7 @@ package sonia.scm.repository.spi;
 
 import com.google.inject.assistedinject.Assisted;
 import jakarta.inject.Inject;
+import org.javahg.Args;
 import org.javahg.commands.ExecutionException;
 import com.google.common.io.ByteStreams;
 import com.google.common.io.Closeables;
@@ -30,6 +31,8 @@ import sonia.scm.web.HgUtil;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.appendOption;
 
 public class HgCatCommand extends AbstractCommand implements CatCommand {
 
@@ -56,7 +59,7 @@ public class HgCatCommand extends AbstractCommand implements CatCommand {
     org.javahg.commands.CatCommand cmd =
       org.javahg.commands.CatCommand.on(open());
 
-    cmd.rev(HgUtil.getRevision(request.getRevision()));
+    appendOption(cmd, Args.REVISION, HgUtil.getRevision(request.getRevision()));
 
     try {
       return cmd.execute(file);

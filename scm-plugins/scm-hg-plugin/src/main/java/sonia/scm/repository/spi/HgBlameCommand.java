@@ -19,6 +19,7 @@ package sonia.scm.repository.spi;
 
 import com.google.inject.assistedinject.Assisted;
 import jakarta.inject.Inject;
+import org.javahg.Args;
 import org.javahg.Changeset;
 import org.javahg.commands.AnnotateCommand;
 import org.javahg.AnnotateLine;
@@ -33,6 +34,8 @@ import sonia.scm.web.HgUtil;
 
 import java.io.IOException;
 import java.util.List;
+
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.appendOption;
 
 
 public class HgBlameCommand extends AbstractCommand implements BlameCommand
@@ -63,7 +66,7 @@ public class HgBlameCommand extends AbstractCommand implements BlameCommand
     String file = HgFileArgument.literalPath(request.getPath());
     AnnotateCommand cmd = AnnotateCommand.on(open());
 
-    cmd.rev(HgUtil.getRevision(request.getRevision()));
+    appendOption(cmd, Args.REVISION, HgUtil.getRevision(request.getRevision()));
 
     List<BlameLine> blameLines = Lists.newArrayList();
     List<AnnotateLine> lines = cmd.execute(file);

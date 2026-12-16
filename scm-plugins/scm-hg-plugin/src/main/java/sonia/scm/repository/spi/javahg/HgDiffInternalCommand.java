@@ -24,6 +24,8 @@ import org.javahg.internals.Utils;
 
 import java.io.File;
 
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.appendOption;
+
 
 public final class HgDiffInternalCommand extends AbstractCommand
 {
@@ -47,7 +49,7 @@ public final class HgDiffInternalCommand extends AbstractCommand
 
   public HgDiffInternalCommand change(String rev)
   {
-    cmdAppend("--change", rev);
+    appendOption(this, "--change", rev);
 
     return this;
   }

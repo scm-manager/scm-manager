@@ -65,6 +65,15 @@ public class HgCatCommandTest extends AbstractHgCommandTestBase {
     }
   }
 
+  @Test
+  public void shouldRejectNulInRevision() {
+    CatCommandRequest request = new CatCommandRequest();
+    request.setPath("a.txt");
+    request.setRevision("tip\0example");
+
+    assertThatThrownBy(() -> execute(request)).isInstanceOf(ScmConstraintViolationException.class);
+  }
+
   @Test(expected = NotFoundException.class)
   @Ignore("detection of unknown revision in hg not yet implemented")
   public void testUnknownRevision() throws IOException {

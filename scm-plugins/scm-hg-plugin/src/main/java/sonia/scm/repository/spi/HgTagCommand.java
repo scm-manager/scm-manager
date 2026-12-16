@@ -21,6 +21,7 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Strings;
 import jakarta.inject.Inject;
 import org.apache.shiro.SecurityUtils;
+import org.javahg.Args;
 import org.javahg.Repository;
 import sonia.scm.repository.HgRepositoryHandler;
 import sonia.scm.repository.Tag;
@@ -30,6 +31,8 @@ import sonia.scm.repository.work.WorkingCopy;
 import sonia.scm.user.User;
 
 import static sonia.scm.repository.spi.UserFormatter.getUserStringFor;
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.appendOption;
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.requireOperand;
 
 public class HgTagCommand extends AbstractWorkingCopyCommand implements TagCommand {
 
@@ -53,10 +56,10 @@ public class HgTagCommand extends AbstractWorkingCopyCommand implements TagComma
       if (Strings.isNullOrEmpty(rev)) {
         rev = repository.tip().getNode();
       }
-      org.javahg.commands.TagCommand.on(workingCopy.getWorkingRepository())
-        .rev(rev)
-        .user(getUserStringFor(SecurityUtils.getSubject().getPrincipals().oneByType(User.class)))
-        .execute(request.getName());
+      org.javahg.commands.TagCommand tag = org.javahg.commands.TagCommand.on(workingCopy.getWorkingRepository());
+      appendOption(tag, Args.REVISION, rev);
+      appendOption(tag, Args.USER, getUserStringFor(SecurityUtils.getSubject().getPrincipals().oneByType(User.class)));
+      tag.execute(requireOperand(request.getName(), "tag"));
       pullChangesIntoCentralRepository(workingCopy, DEFAULT_BRANCH_NAME);
       return new Tag(request.getName(), rev);
     }
@@ -65,10 +68,9 @@ public class HgTagCommand extends AbstractWorkingCopyCommand implements TagComma
   @Override
   public void delete(TagDeleteRequest request) {
     try (WorkingCopy<Repository, Repository> workingCopy = workingCopyFactory.createWorkingCopy(getContext(), DEFAULT_BRANCH_NAME)) {
-      org.javahg.commands.TagCommand.on(workingCopy.getWorkingRepository())
-        .user(getUserStringFor(SecurityUtils.getSubject().getPrincipals().oneByType(User.class)))
-        .remove()
-        .execute(request.getName());
+      org.javahg.commands.TagCommand tag = org.javahg.commands.TagCommand.on(workingCopy.getWorkingRepository()).remove();
+      appendOption(tag, Args.USER, getUserStringFor(SecurityUtils.getSubject().getPrincipals().oneByType(User.class)));
+      tag.execute(requireOperand(request.getName(), "tag"));
 
       pullChangesIntoCentralRepository(workingCopy, DEFAULT_BRANCH_NAME);
     }

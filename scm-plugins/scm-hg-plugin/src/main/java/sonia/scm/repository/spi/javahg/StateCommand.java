@@ -16,12 +16,15 @@
 
 package sonia.scm.repository.spi.javahg;
 
+import org.javahg.Args;
 import org.javahg.Repository;
 import org.javahg.internals.HgInputStream;
 import sonia.scm.repository.Modification;
 
 import java.io.IOException;
 import java.util.Collection;
+
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.appendOption;
 
 public class StateCommand extends org.javahg.internals.AbstractCommand {
   public StateCommand(Repository repository) {
@@ -34,7 +37,7 @@ public class StateCommand extends org.javahg.internals.AbstractCommand {
   }
 
   public Collection<Modification> call(String from, String to) throws IOException {
-    cmdAppend("--rev", from + ":" + to);
+    appendOption(this, Args.REVISION, from + ":" + to);
     HgInputStream in = launchStream();
     HgModificationParser hgModificationParser = new HgModificationParser();
     String line = in.textUpTo('\n');
