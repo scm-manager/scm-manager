@@ -19,16 +19,17 @@ package sonia.scm.api.v2.resources;
 import com.google.common.io.Resources;
 import org.jboss.resteasy.mock.MockHttpRequest;
 import org.jboss.resteasy.mock.MockHttpResponse;
-import org.junit.Before;
-import org.junit.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 import sonia.scm.api.v2.resources.RepositoryImportResource.RepositoryImportFromFileDto;
 import sonia.scm.importexport.FromBundleImporter;
 import sonia.scm.importexport.FromUrlImporter;
@@ -49,6 +50,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
+import static jakarta.servlet.http.HttpServletResponse.SC_BAD_REQUEST;
 import static jakarta.servlet.http.HttpServletResponse.SC_CREATED;
 import static jakarta.servlet.http.HttpServletResponse.SC_OK;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -64,7 +66,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SuppressWarnings("UnstableApiUsage")
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class RepositoryImportResourceTest extends RepositoryTestBase {
 
   private final RestDispatcher dispatcher = new RestDispatcher();
@@ -93,18 +95,22 @@ public class RepositoryImportResourceTest extends RepositoryTestBase {
 
   private final MockHttpResponse response = new MockHttpResponse();
 
-  @Before
+  @BeforeEach
   public void prepareEnvironment() {
     super.repositoryImportResource = new RepositoryImportResource(dtoToRepositoryMapper, resourceLinks, fullScmRepositoryImporter, new RepositoryImportDtoToRepositoryImportParametersMapperImpl(), repositoryImportExportEncryption, fromUrlImporter, fromBundleImporter, importLoggerFactory);
     dispatcher.addSingletonResource(getRepositoryRootResource());
   }
 
-  @Test
-  public void shouldImportRepositoryFromUrl() throws Exception {
-    when(fromUrlImporter.importFromUrl(parametersCaptor.capture(), repositoryCaptor.capture()))
+  @ParameterizedTest
+  @CsvSource(value = {
+    "import-repo.json, https://scm-manager-org/scm/repo/secret/puzzle42",
+    "import-repo-with-http.json, http://scm-manager-org/scm/repo/secret/puzzle42"
+  })
+  public void shouldImportRepositoryFromUrlWithHttp(String requestBodyPath, String expectedUrl) throws Exception {
+    when(fromUrlImporter.importFromUrl(any(), any()))
       .thenReturn(RepositoryTestData.createHeartOfGold());
 
-    URL url = Resources.getResource("sonia/scm/api/v2/import-repo.json");
+    URL url = Resources.getResource(String.format("sonia/scm/api/v2/%s", requestBodyPath));
     byte[] importRequest = Resources.toByteArray(url);
 
     MockHttpRequest request = MockHttpRequest
@@ -117,7 +123,8 @@ public class RepositoryImportResourceTest extends RepositoryTestBase {
     assertThat(response.getStatus()).isEqualTo(SC_CREATED);
     assertThat(response.getOutputHeaders().get("Location")).asString().contains("/v2/repositories/hitchhiker/HeartOfGold");
 
-    assertThat(parametersCaptor.getValue().getImportUrl()).isEqualTo("https://scm-manager-org/scm/repo/secret/puzzle42");
+    verify(fromUrlImporter).importFromUrl(parametersCaptor.capture(), repositoryCaptor.capture());
+    assertThat(parametersCaptor.getValue().getImportUrl()).isEqualTo(expectedUrl);
     assertThat(parametersCaptor.getValue().getUsername()).isNull();
     assertThat(parametersCaptor.getValue().getPassword()).isNull();
 
@@ -159,6 +166,23 @@ public class RepositoryImportResourceTest extends RepositoryTestBase {
     dispatcher.invoke(request, response);
 
     assertThat(response.getStatus()).isNotEqualTo(SC_CREATED);
+
+    verify(fromUrlImporter, never()).importFromUrl(any(), any());
+  }
+
+  @Test
+  public void shouldFailOnImportFromUrlWithNonHttpUrl() throws Exception {
+    URL url = Resources.getResource("sonia/scm/api/v2/import-from-file-url.json");
+    byte[] importRequest = Resources.toByteArray(url);
+
+    MockHttpRequest request = MockHttpRequest
+      .post("/" + RepositoryRootResource.REPOSITORIES_PATH_V2 + "import/git/url")
+      .contentType(VndMediaType.REPOSITORY)
+      .content(importRequest);
+
+    dispatcher.invoke(request, response);
+
+    assertThat(response.getStatus()).isEqualTo(SC_BAD_REQUEST);
 
     verify(fromUrlImporter, never()).importFromUrl(any(), any());
   }

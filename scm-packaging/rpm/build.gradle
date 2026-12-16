@@ -62,6 +62,7 @@ task rpm(type: Rpm) {
   summary 'SCM-Manager Server'
   packageDescription 'The easiest way to share and manage your Git, Mercurial and Subversion repositories'
   version expandedVersionWithDot
+  release '1'
   license 'AGPL-3.0-only'
   arch 'NOARCH'
   os LINUX

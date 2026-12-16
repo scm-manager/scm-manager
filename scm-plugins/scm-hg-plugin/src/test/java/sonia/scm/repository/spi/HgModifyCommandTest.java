@@ -28,11 +28,14 @@ import sonia.scm.repository.Person;
 import sonia.scm.repository.work.NoneCachingWorkingCopyPool;
 import sonia.scm.repository.work.WorkdirProvider;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.regex.Matcher;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -68,6 +71,39 @@ public class HgModifyCommandTest extends AbstractHgCommandTestBase {
 
     assertThat(cmdContext.open().tip().getNode()).isEqualTo(result);
     assertThat(cmdContext.open().tip().getDeletedFiles().size()).isEqualTo(1);
+  }
+
+  @Test
+  public void shouldReadAndRemoveFileWithLeadingDashes() throws IOException {
+    String path = "--README.txt";
+    File content = new File(temporaryFolder, "abcd");
+    Files.writeString(content.toPath(), "example\n");
+    ModifyCommandRequest create = prepareModifyCommandRequest();
+    create.addRequest(new ModifyCommandRequest.CreateFileRequest(path, content, false));
+    String revision = hgModifyCommand.execute(create);
+
+    CatCommandRequest cat = new CatCommandRequest();
+    cat.setPath(path);
+    ByteArrayOutputStream output = new ByteArrayOutputStream();
+    new HgCatCommand(cmdContext).getCatResult(cat, output);
+    assertThat(output.toString(UTF_8)).isEqualTo("example\n");
+
+    BlameCommandRequest blame = new BlameCommandRequest();
+    blame.setPath(path);
+    assertThat(new HgBlameCommand(cmdContext).getBlameResult(blame).getLine(0).getRevision()).isEqualTo(revision);
+
+    LogCommandRequest log = new LogCommandRequest();
+    log.setPath(path);
+    HgLogCommand hgLogCommand = new HgLogCommand(cmdContext);
+    log.setPagingLimit(-1);
+    assertThat(hgLogCommand.getChangesets(log).getTotal()).hasValue(1);
+    log.setPagingLimit(1);
+    assertThat(hgLogCommand.getChangesets(log).getTotal()).hasValue(1);
+
+    ModifyCommandRequest delete = prepareModifyCommandRequest();
+    delete.addRequest(new ModifyCommandRequest.DeleteFileRequest(path, false));
+    hgModifyCommand.execute(delete);
+    assertThat(cmdContext.open().tip().getDeletedFiles()).containsExactly(path);
   }
 
   @Test

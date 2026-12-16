@@ -107,6 +107,7 @@ public class HgLogCommand extends AbstractCommand implements LogCommand {
 
   private ChangesetPagingResult collectSafely(
     org.javahg.Repository repository, LogCommandRequest request) {
+    String file = Strings.isNullOrEmpty(request.getPath()) ? null : HgFileArgument.literalPath(request.getPath());
     HgLogChangesetCommand cmd = on(repository);
     String startChangeset = request.getStartChangeset();
     String endChangeset = request.getEndChangeset();
@@ -165,8 +166,8 @@ public class HgLogCommand extends AbstractCommand implements LogCommand {
     List<Changeset> changesets;
 
     if ((start <= 0) && (limit <= 0)) {
-      if (!Strings.isNullOrEmpty(request.getPath())) {
-        changesets = cmd.execute(request.getPath());
+      if (file != null) {
+        changesets = cmd.execute(file);
       } else {
         changesets = cmd.execute();
       }
@@ -175,8 +176,8 @@ public class HgLogCommand extends AbstractCommand implements LogCommand {
     }
 
     List<Integer> revisionList;
-    if (!Strings.isNullOrEmpty(request.getPath())) {
-      revisionList = cmd.loadRevisions(request.getPath());
+    if (file != null) {
+      revisionList = cmd.loadRevisions(file);
     } else {
       revisionList = cmd.loadRevisions();
     }

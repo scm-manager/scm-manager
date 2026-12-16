@@ -60,12 +60,13 @@ public class HgBlameCommand extends AbstractCommand implements BlameCommand
       logger.debug("get blame result for {}", request);
     }
 
+    String file = HgFileArgument.literalPath(request.getPath());
     AnnotateCommand cmd = AnnotateCommand.on(open());
 
     cmd.rev(HgUtil.getRevision(request.getRevision()));
 
     List<BlameLine> blameLines = Lists.newArrayList();
-    List<AnnotateLine> lines = cmd.execute(request.getPath());
+    List<AnnotateLine> lines = cmd.execute(file);
     int counter = 0;
 
     for (AnnotateLine line : lines)

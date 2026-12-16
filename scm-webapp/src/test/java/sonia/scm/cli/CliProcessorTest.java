@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -34,7 +35,11 @@ import sonia.scm.i18n.I18nCollector;
 import sonia.scm.plugin.PluginLoader;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 
 import static java.lang.String.format;
@@ -59,8 +64,6 @@ class CliProcessorTest {
   @Mock
   private CliExecutionExceptionHandler executionExceptionHandler;
   @Mock
-  private CliParameterExceptionHandler parameterExceptionHandler;
-  @Mock
   private PermissionDescriptionResolverFactory permissionDescriptionResolverFactory;
 
   @BeforeEach
@@ -75,7 +78,7 @@ class CliProcessorTest {
     void setDefaultLocale() {
       when(context.getLocale()).thenReturn(Locale.ENGLISH);
       when(exceptionHandlerFactory.createExecutionExceptionHandler("en")).thenReturn(executionExceptionHandler);
-      when(exceptionHandlerFactory.createParameterExceptionHandler("en")).thenReturn(parameterExceptionHandler);
+      when(exceptionHandlerFactory.createParameterExceptionHandler("en")).thenReturn(new CliParameterExceptionHandler("en"));
     }
 
     @Test
@@ -98,6 +101,25 @@ class CliProcessorTest {
       int exitCode = cliProcessor.execute(context, "ping");
 
       assertThat(exitCode).isZero();
+    }
+
+    @Test
+    void shouldTreatArgumentFilePathAsLiteral(@TempDir Path directory) throws IOException {
+      String fileContent = "argument-file-test-content";
+      Path file = Files.writeString(directory.resolve("arguments.txt"), fileContent);
+      String argument = "@" + file;
+      StringWriter stdout = new StringWriter();
+      StringWriter stderr = new StringWriter();
+      when(context.getStdout()).thenReturn(new PrintWriter(stdout));
+      when(context.getStderr()).thenReturn(new PrintWriter(stderr));
+      Injector injector = Guice.createInjector(new MockedModule());
+      CliProcessor cliProcessor = new CliProcessor(registry, injector, exceptionHandlerFactory, pluginLoader);
+
+      int exitCode = cliProcessor.execute(context, argument);
+
+      assertThat(exitCode).isEqualTo(ExitCode.USAGE);
+      assertThat(stdout.toString()).doesNotContain(fileContent);
+      assertThat(stderr.toString()).doesNotContain(fileContent).contains(argument);
     }
 
     @Test

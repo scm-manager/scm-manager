@@ -41,16 +41,21 @@ import sonia.scm.repository.api.RepositoryServiceFactory;
 
 import java.io.IOException;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import static java.util.Collections.singletonList;
 import static sonia.scm.ContextEntry.ContextBuilder.noContext;
+import static sonia.scm.ScmConstraintViolationException.Builder.doThrow;
 import static sonia.scm.importexport.RepositoryImportLogger.ImportType.URL;
 import static sonia.scm.importexport.RepositoryTypeSupportChecker.checkSupport;
 import static sonia.scm.importexport.RepositoryTypeSupportChecker.type;
 
 public class FromUrlImporter {
 
+  public static final String HTTP_OR_HTTPS_URL_PATTERN = "^(http://.+|https://.+)";
+
   private static final Logger LOG = LoggerFactory.getLogger(FromUrlImporter.class);
+  private static final Pattern SUPPORTED_URL = Pattern.compile(HTTP_OR_HTTPS_URL_PATTERN);
 
   private final RepositoryManager manager;
   private final RepositoryServiceFactory serviceFactory;
@@ -68,11 +73,16 @@ public class FromUrlImporter {
   }
 
   public Repository importFromUrl(RepositoryImportParameters parameters, Repository repository) {
+    String importUrl = parameters.getImportUrl();
+    doThrow()
+      .violation("Import URL must use HTTP or HTTPS", "importUrl")
+      .when(importUrl == null || !SUPPORTED_URL.matcher(importUrl).matches());
+
     RepositoryType t = type(manager, repository.getType());
     RepositoryPermissions.create().check();
     checkSupport(t, Command.PULL);
 
-    LOG.info("start {} import for external url {}", repository.getType(), parameters.getImportUrl());
+    LOG.info("start {} import for external url {}", repository.getType(), importUrl);
 
     repository.setPermissions(singletonList(new RepositoryPermission(SecurityUtils.getSubject().getPrincipal().toString(), "OWNER", false)));
 
@@ -81,7 +91,7 @@ public class FromUrlImporter {
     try {
       createdRepository = manager.create(
         repository,
-        pullChangesFromRemoteUrl(parameters, logger)
+        pullChangesFromRemoteUrl(importUrl, parameters, logger)
       );
     } catch (AlreadyExistsException e) {
       throw e;
@@ -90,13 +100,13 @@ public class FromUrlImporter {
         logger.failed(e);
       }
       eventBus.post(new RepositoryImportEvent(repository, true));
-      throw new ImportFailedException(noContext(), "Could not import repository from url " + parameters.getImportUrl(), e);
+      throw new ImportFailedException(noContext(), "Could not import repository from url " + importUrl, e);
     }
     eventBus.post(new RepositoryImportEvent(createdRepository, false));
     return createdRepository;
   }
 
-  private Consumer<Repository> pullChangesFromRemoteUrl(RepositoryImportParameters parameters, RepositoryImportLogger logger) {
+  private Consumer<Repository> pullChangesFromRemoteUrl(String importUrl, RepositoryImportParameters parameters, RepositoryImportLogger logger) {
     return repository -> {
       logger.start(URL, repository);
       try (RepositoryService service = serviceFactory.create(repository)) {
@@ -109,8 +119,8 @@ public class FromUrlImporter {
         }
         pullCommand.doFetchLfs(!parameters.isSkipLfs());
 
-        logger.step("pulling repository from " + parameters.getImportUrl());
-        PullResponse pullResponse = pullCommand.pull(parameters.getImportUrl());
+        logger.step("pulling repository from " + importUrl);
+        PullResponse pullResponse = pullCommand.pull(importUrl);
         logger.finished();
         handle(pullResponse, repository);
       } catch (IOException e) {
