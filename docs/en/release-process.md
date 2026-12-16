@@ -96,28 +96,49 @@ Jenkins will
 
 To release a hotfix version of SCM-Manager (or in other words a version, that is not based on the current
 `develop` branch but on an older tag), there is a bit more manual work to do and there is no one-fits-all
- way, so consider each step carefully and don't take this as a copy-paste manual like the normal release.
+way, so consider each step carefully and don't take this as a copy-paste manual like the normal release.
 
 ### Create hotfix branch
 
-To trigger the release, create a hotfix branch on the support branch for the release you want to create the hotfix for
+To trigger the release, collect all the fixes on the support branch you want to create the hotfix for
 (lets say, that's version `3.12.0` and therefore support branch `support/3.12.x`) and prepare the release like above:
 
 ```bash
-export HOTFIX_VERSION=3.12.1
-git checkout support/3.12.x
+# Store the support version as an env variable
+export SUPPORT_VERSION=3.12.x
+```
+
+If there already is an existing support branch, switch to it:
+
+```bash
+git checkout support/${SUPPORT_VERSION}
+```
+
+Otherwise create one:
+
+```bash
+git checkout <the base commit for your support branch>
+git checkout -b support/${SUPPORT_VERSION}
+```
+
+Now apply all you fixes if not done yet. If this is done, create a hotfix branch:
+
+```
+export HOTFIX_VERSION=$(./gradlew :updateChangelog | grep -oP "Using next version \K[0-9.]+")
+
+# This should give you no new minor release, just a new patch version:
+echo ${HOTFIX_VERSION}
+
+# Check the new CHANGELOG.md
+git diff
+
 git checkout -b hotfix/${HOTFIX_VERSION}
 ```
 
-Then apply your fixes (eg. by cherry picking the relevant commits) and update the `CHANGELOG.md` (if you
-have single changelog yaml files, you could use the `updateChangelog` like above).
+Double check all this, for example by creating a diff with the latest version or by taking
+a close look at the git history.
 
-```bash
-./gradlew :updateChangelog
-```
-
-Verify, that the new version from the update step is correct and add the `CHANGELOG.md`,
-remove the yamls, and push the hotfix branch:
+Now add the `CHANGELOG.md`, remove the yamls, and push the hotfix branch:
 
 ```bash
 git rm -rf gradle/changelog \
@@ -132,33 +153,67 @@ Jenkins will build and release the versions, create the new tag, but **will not*
 
 ### Update Branches
 
-Depending on whether you released a hotfix for an older version or the latest release, you have to update
-the `main` branch to the new tag. So in our example, if there is no version `3.13.x` yet, the new version
-`3.12.1` is the latest version and we have to update `main`:
+First, pull the new branches:
 
 ```bash
-git checkout main
-git merge ${HOTFIX_VERSION}
+git pull
+```
+
+You should get an updated `hotfix` branch and the tag for the new version.
+
+Update the support branch. This should be possible as a fast forward:
+
+```bash
+git checkout support/${SUPPORT_VERSION} \
+&& git merge --ff-only hotfix/${HOTFIX_VERSION} \
+&& ./gradlew setVersionToNextSnapshot fix \
+&& git commit -am "Prepare for next development iteration" \
+&& git push
+```
+
+Update the `main` branch.
+
+```bash
+git checkout main \
+&& git merge --ff-only origin/main \
+&& git merge ${HOTFIX_VERSION}
+```
+
+If there is a newer version available, you will get merge conflicts at least for versions in
+- the `gradle.properties`,
+- `package.json` files, and
+- the `CHANGELOG.md`.
+
+Resolve them, commit the merge, and push the new `main`:
+
+```bash
 git push origin main
 ```
 
-Regardless of the `main` branch, you should update the `develop` branch and merge the hotfix to make clear,
+Next update the `develop` branch and merge the `main` to make clear,
 that there are no changes that all changes are part of the current `develop` state. Normally, this leads
-to merge conflicts, because the version on `develop` has been set to a new `SNAPSHOT`, while the version
+to merge conflicts again, because the version on `develop` has been set to a new `SNAPSHOT`, while the version
 of the hotfix has been updated to the new release version. So you have to merge all these conflicts manually.
 
 ```bash
-git checkout develop
-git merge main
+git checkout develop \
+&& git merge origin/develop \
+&& git merge main
 ```
 
 How these conflicts should be merged depends on the version that has been released:
 
 - If it has been a hotfix for an older version, you could keep the SNAPSHOT versions and simply discard the
   released version.
-- If the hotfix is the new main, you should take this new version and then manually create a new SNAPSHOT
+- If there is no new minor or main version for the `develop` branch`, you should take the new version from the support branch
   based on the new hotfix version number using gradle: `./gradlew setVersionToNextSnapshot fix`. Commit these changes
   with `git commit -am "Prepare for next development iteration"`.
+
+After all this is done, you can remove the hotfix branch:
+
+```bash
+git push -d origin hotfix/${HOTFIX_VERSION}
+```
 
 ## How to release SCM-Manager plugins
 
