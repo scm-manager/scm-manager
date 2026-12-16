@@ -1,2 +1,0 @@
-- type: fixed
-  description: Prevent command option injection through Mercurial revisions and other command arguments
