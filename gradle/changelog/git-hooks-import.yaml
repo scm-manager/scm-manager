@@ -1,0 +1,2 @@
+- type: fixed
+  description: Discard repository hooks and local Git configuration when importing Git archives.

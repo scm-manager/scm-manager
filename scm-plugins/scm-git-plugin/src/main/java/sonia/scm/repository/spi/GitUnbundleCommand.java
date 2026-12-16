@@ -34,14 +34,24 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static com.google.common.base.Preconditions.checkNotNull;
+import static org.eclipse.jgit.lib.Constants.COMMONDIR_FILE;
+import static org.eclipse.jgit.lib.Constants.CONFIG;
+import static org.eclipse.jgit.lib.Constants.DOT_GIT;
 import static sonia.scm.util.Archives.extractTar;
+import static sonia.scm.web.GitFileHook.FILE_HOOKDIRECTORY;
 
 public class GitUnbundleCommand extends AbstractGitCommand implements UnbundleCommand {
 
   private static final Logger LOG = LoggerFactory.getLogger(GitUnbundleCommand.class);
+  // Windows can treat case variants and names with trailing dots or spaces as the same directory.
+  private static final Pattern SERVER_MANAGED_ENTRY = Pattern.compile(
+    "(?:" + FILE_HOOKDIRECTORY + "|" + CONFIG + "(?:\\.lock|\\.worktree)?|" + COMMONDIR_FILE + "|" + Pattern.quote(DOT_GIT) + ")[. ]*",
+    Pattern.CASE_INSENSITIVE
+  );
 
   private final GitRepositoryHookEventFactory eventFactory;
 
@@ -99,7 +109,10 @@ public class GitUnbundleCommand extends AbstractGitCommand implements UnbundleCo
   }
 
   private void unbundleRepositoryFromRequest(UnbundleCommandRequest request, Path repositoryDir) throws IOException {
-    extractTar(request.getArchive().openBufferedStream(), repositoryDir).run();
+    // The destination is already a bare repository. Keep its config and prevent redirects to another Git directory.
+    extractTar(request.getArchive().openBufferedStream(), repositoryDir)
+      .withFilter(path -> !SERVER_MANAGED_ENTRY.matcher(path.getName(0).toString()).matches())
+      .run();
   }
 
   public interface Factory {
