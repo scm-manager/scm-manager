@@ -7,8 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.12.6] - 2026-12-16
 ### Fixed
-- Prevent command option injection through Mercurial revisions and other command arguments
-- Discard repository hooks and local Git configuration when importing Git archives.
+- Prevent command option injection through Mercurial revisions and other command arguments (thanks to Ozgun Kultekin for discovering and reporting this vulnerability)
+- Discard repository hooks and local Git configuration when importing Git archives
 
 ## [3.12.5] - 2026-12-15
 ### Fixed
