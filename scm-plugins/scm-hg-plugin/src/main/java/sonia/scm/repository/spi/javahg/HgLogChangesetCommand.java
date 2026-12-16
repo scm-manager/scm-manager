@@ -16,6 +16,7 @@
 
 package sonia.scm.repository.spi.javahg;
 
+import org.javahg.Args;
 import org.javahg.Repository;
 import org.javahg.internals.HgInputStream;
 import org.javahg.internals.Utils;
@@ -28,6 +29,8 @@ import sonia.scm.repository.Modification;
 import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
+
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.appendOption;
 
 
 public class HgLogChangesetCommand extends AbstractChangesetCommand {
@@ -45,7 +48,7 @@ public class HgLogChangesetCommand extends AbstractChangesetCommand {
 
 
   public HgLogChangesetCommand branch(String branch) {
-    cmdAppend("-b", branch);
+    appendOption(this, "--branch", branch);
 
     return this;
   }
@@ -85,7 +88,9 @@ public class HgLogChangesetCommand extends AbstractChangesetCommand {
   }
 
   public HgLogChangesetCommand rev(String... rev) {
-    cmdAppend("-r", rev);
+    for (String revision : rev) {
+      appendOption(this, Args.REVISION, revision);
+    }
 
     return this;
   }

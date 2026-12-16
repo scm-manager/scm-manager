@@ -19,6 +19,7 @@ package sonia.scm.repository.spi;
 
 import com.google.inject.assistedinject.Assisted;
 import jakarta.inject.Inject;
+import org.javahg.Args;
 import org.javahg.Branch;
 import org.javahg.Changeset;
 import org.javahg.commands.BranchesCommand;
@@ -33,6 +34,7 @@ import java.io.IOException;
 
 import static sonia.scm.ContextEntry.ContextBuilder.entity;
 import static sonia.scm.NotFoundException.notFound;
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.appendOption;
 
 /**
  * Utilizes the mercurial fileview extension in order to support mercurial repository browsing.
@@ -53,7 +55,9 @@ public class HgBrowseCommand extends AbstractCommand implements BrowseCommand
     HgFileviewCommand cmd = HgFileviewCommand.on(open());
 
     String revision = MoreObjects.firstNonNull(request.getRevision(), "tip");
-    Changeset c = LogCommand.on(getContext().open()).rev(revision).limit(1).single();
+    LogCommand log = LogCommand.on(getContext().open()).limit(1);
+    appendOption(log, Args.REVISION, revision);
+    Changeset c = log.single();
 
     if (c != null) {
       cmd.rev(c.getNode());

@@ -28,7 +28,6 @@ import java.io.InputStream;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class HgCatCommandTest extends AbstractHgCommandTestBase {
 
@@ -64,6 +63,15 @@ public class HgCatCommandTest extends AbstractHgCommandTestBase {
       request.setPath(path);
       assertThatThrownBy(() -> execute(request)).isInstanceOf(ScmConstraintViolationException.class);
     }
+  }
+
+  @Test
+  public void shouldRejectNulInRevision() {
+    CatCommandRequest request = new CatCommandRequest();
+    request.setPath("a.txt");
+    request.setRevision("tip\0example");
+
+    assertThatThrownBy(() -> execute(request)).isInstanceOf(ScmConstraintViolationException.class);
   }
 
   @Test

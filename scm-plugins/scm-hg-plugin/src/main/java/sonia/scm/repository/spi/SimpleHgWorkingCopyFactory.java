@@ -18,6 +18,7 @@ package sonia.scm.repository.spi;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.inject.Inject;
+import org.javahg.Args;
 import org.javahg.BaseRepository;
 import org.javahg.Repository;
 import org.javahg.commands.CloneCommand;
@@ -35,6 +36,8 @@ import sonia.scm.util.IOUtil;
 import java.io.File;
 import java.io.IOException;
 
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.appendOption;
+
 public class SimpleHgWorkingCopyFactory extends SimpleWorkingCopyFactory<Repository, Repository, HgCommandContext> implements HgWorkingCopyFactory {
 
   @Inject
@@ -47,7 +50,7 @@ public class SimpleHgWorkingCopyFactory extends SimpleWorkingCopyFactory<Reposit
     Repository centralRepository = context.openForWrite();
     CloneCommand cloneCommand = CloneCommandFlags.on(centralRepository);
     if (initialBranch != null) {
-      cloneCommand.updaterev(initialBranch);
+      appendOption(cloneCommand, "--updaterev", initialBranch);
     }
     cloneCommand.execute(target.getAbsolutePath());
 
@@ -67,7 +70,9 @@ public class SimpleHgWorkingCopyFactory extends SimpleWorkingCopyFactory<Reposit
         delete(clone.getDirectory(), unknown);
       }
       String branchToCheckOut = initialBranch == null ? "default" : initialBranch;
-      UpdateCommand.on(clone).rev(branchToCheckOut).clean().execute();
+      UpdateCommand update = UpdateCommand.on(clone).clean();
+      appendOption(update, Args.REVISION, branchToCheckOut);
+      update.execute();
       PurgeCommand.on(clone).execute();
       return new ParentAndClone<>(centralRepository, clone, target);
     } catch (ExecutionException | IOException e) {

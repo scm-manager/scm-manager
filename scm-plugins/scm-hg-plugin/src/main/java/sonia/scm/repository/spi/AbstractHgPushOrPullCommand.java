@@ -20,6 +20,8 @@ package sonia.scm.repository.spi;
 import sonia.scm.repository.HgRepositoryHandler;
 import sonia.scm.repository.Repository;
 
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.requireOperand;
+
 public class AbstractHgPushOrPullCommand extends AbstractCommand
 {
   protected final HgRepositoryHandler handler;
@@ -51,7 +53,7 @@ public class AbstractHgPushOrPullCommand extends AbstractCommand
       throw new IllegalArgumentException("url or repository is required");
     }
 
-    return url;
+    return requireOperand(url, "url");
   }
 
 }

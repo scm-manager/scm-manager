@@ -17,6 +17,7 @@
 package sonia.scm.repository.spi.javahg;
 
 
+import org.javahg.Args;
 import org.javahg.Repository;
 import org.javahg.internals.AbstractCommand;
 import org.javahg.internals.HgInputStream;
@@ -24,6 +25,8 @@ import sonia.scm.repository.FileObject;
 
 import java.io.IOException;
 import java.util.Optional;
+
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.appendOption;
 
 /**
  * Mercurial command to list files of a repository.
@@ -79,7 +82,7 @@ public class HgFileviewCommand extends AbstractCommand
    * @return {@code this}
    */
   public HgFileviewCommand path(String path) {
-    cmdAppend("-p", path);
+    appendOption(this, "--path", path);
 
     return this;
   }
@@ -104,7 +107,7 @@ public class HgFileviewCommand extends AbstractCommand
    * @return {@code this}
    */
   public HgFileviewCommand rev(String revision) {
-    cmdAppend("-r", revision);
+    appendOption(this, Args.REVISION, revision);
 
     return this;
   }

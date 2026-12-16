@@ -21,7 +21,6 @@ import com.google.common.annotations.VisibleForTesting;
 import jakarta.inject.Inject;
 import org.apache.shiro.SecurityUtils;
 import org.javahg.Changeset;
-import org.javahg.commands.CommitCommand;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import sonia.scm.ContextEntry;
@@ -29,8 +28,11 @@ import sonia.scm.repository.Branch;
 import sonia.scm.repository.HgRepositoryHandler;
 import sonia.scm.repository.InternalRepositoryException;
 import sonia.scm.repository.api.BranchRequest;
+import sonia.scm.repository.spi.javahg.HgCommitCommand;
 import sonia.scm.repository.work.WorkingCopy;
 import sonia.scm.user.User;
+
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.requireOperand;
 
 /**
  * Mercurial implementation of the {@link BranchCommand}.
@@ -73,10 +75,9 @@ public class HgBranchCommand extends AbstractWorkingCopyCommand implements Branc
 
       LOG.debug("Closing branch '{}' in repository {}", branchName, getRepository());
 
-      org.javahg.commands.CommitCommand
-        .on(workingCopy.getWorkingRepository())
+      new HgCommitCommand(workingCopy.getWorkingRepository())
         .user(getFormattedUser(currentUser))
-        .message(String.format("Close branch: %s", branchName))
+        .message("Close branch: " + branchName)
         .closeBranch()
         .execute();
       pullChangesIntoCentralRepository(workingCopy, branchName);
@@ -90,10 +91,10 @@ public class HgBranchCommand extends AbstractWorkingCopyCommand implements Branc
   }
 
   private Changeset createNewBranchWithEmptyCommit(BranchRequest request, org.javahg.Repository repository) {
-    org.javahg.commands.BranchCommand.on(repository).set(request.getNewBranch());
+    org.javahg.commands.BranchCommand branch = org.javahg.commands.BranchCommand.on(repository);
+    branch.set(requireOperand(request.getNewBranch(), "branch"));
     User currentUser = SecurityUtils.getSubject().getPrincipals().oneByType(User.class);
-    return CommitCommand
-      .on(repository)
+    return new HgCommitCommand(repository)
       .user(getFormattedUser(currentUser))
       .message("Create new branch " + request.getNewBranch())
       .execute();

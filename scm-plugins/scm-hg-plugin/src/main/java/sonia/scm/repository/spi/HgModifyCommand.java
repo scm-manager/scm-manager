@@ -22,7 +22,6 @@ import jakarta.inject.Inject;
 import org.javahg.Changeset;
 import org.javahg.Repository;
 import org.javahg.commands.AddCommand;
-import org.javahg.commands.CommitCommand;
 import org.javahg.exceptions.ExecutionException;
 import org.javahg.commands.RemoveCommand;
 import org.javahg.commands.StatusCommand;
@@ -32,6 +31,7 @@ import sonia.scm.ContextEntry;
 import sonia.scm.NoChangesMadeException;
 import sonia.scm.repository.HgRepositoryHandler;
 import sonia.scm.repository.InternalRepositoryException;
+import sonia.scm.repository.spi.javahg.HgCommitCommand;
 import sonia.scm.repository.work.WorkingCopy;
 
 import java.io.File;
@@ -120,9 +120,10 @@ public class HgModifyCommand extends AbstractWorkingCopyCommand implements Modif
       }
 
       LOG.trace("commit changes in working copy");
-      CommitCommand.on(workingRepository)
+      new HgCommitCommand(workingRepository)
         .user(getUserStringFor(request.getAuthor()))
-        .message(request.getCommitMessage()).execute();
+        .message(request.getCommitMessage())
+        .execute();
 
       List<Changeset> execute = pullChangesIntoCentralRepository(workingCopy, request.getBranch());
 

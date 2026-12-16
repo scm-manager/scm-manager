@@ -21,6 +21,7 @@ import com.google.common.base.Strings;
 import com.google.common.io.ByteStreams;
 import jakarta.annotation.Nonnull;
 import jakarta.inject.Inject;
+import org.javahg.Args;
 import org.javahg.Repository;
 import sonia.scm.repository.api.DiffCommandBuilder;
 import sonia.scm.repository.api.DiffFormat;
@@ -31,6 +32,9 @@ import sonia.scm.web.HgUtil;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.appendOption;
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.requireArgument;
 
 
 public class HgDiffCommand extends AbstractCommand implements DiffCommand {
@@ -80,7 +84,7 @@ public class HgDiffCommand extends AbstractCommand implements DiffCommand {
     }
     if (request.getAncestorChangeset() != null) {
       String ancestor = HgUtil.getRevision(request.getAncestorChangeset());
-      cmd.cmdAppend(String.format("-r ancestor(%s,%s):%s", ancestor, revision, revision));
+      appendOption(cmd, Args.REVISION, String.format("ancestor(%s,%s):%s", ancestor, revision, revision));
     } else {
       cmd.change(revision);
     }
@@ -89,7 +93,7 @@ public class HgDiffCommand extends AbstractCommand implements DiffCommand {
 
   private InputStream streamDiff(Repository hgRepo, HgDiffInternalCommand cmd, String path) {
     if (!Strings.isNullOrEmpty(path)) {
-      return cmd.stream(hgRepo.file(path));
+      return cmd.stream(hgRepo.file(requireArgument(path, "path")));
     } else {
       return cmd.stream();
     }

@@ -18,6 +18,7 @@ package sonia.scm.repository.spi;
 
 import com.google.inject.assistedinject.Assisted;
 import jakarta.inject.Inject;
+import org.javahg.Args;
 import org.javahg.Changeset;
 import org.javahg.exceptions.ExecutionException;
 import org.javahg.commands.LogCommand;
@@ -31,6 +32,7 @@ import static org.javahg.commands.flags.LogCommandFlags.on;
 import static sonia.scm.ContextEntry.ContextBuilder.entity;
 import static sonia.scm.NotFoundException.notFound;
 import static sonia.scm.repository.spi.javahg.AbstractChangesetCommand.CHANGESET_LAZY_STYLE_PATH;
+import static sonia.scm.repository.spi.javahg.HgCommandArguments.appendOption;
 
 public class HgBranchDetailsCommand implements BranchDetailsCommand {
 
@@ -64,13 +66,8 @@ public class HgBranchDetailsCommand implements BranchDetailsCommand {
   }
 
   private List<Changeset> getChangesetsSolelyOnBranch(String branch, String reference) {
-    LogCommand logCommand = on(context.open()).rev(
-      String.format(
-        "'%s' %% '%s'",
-        branch,
-        reference
-      )
-    );
+    LogCommand logCommand = on(context.open());
+    appendOption(logCommand, Args.REVISION, String.format("'%s' %% '%s'", branch, reference));
     logCommand.cmdAppend("--style", CHANGESET_LAZY_STYLE_PATH);
     return logCommand.execute();
   }

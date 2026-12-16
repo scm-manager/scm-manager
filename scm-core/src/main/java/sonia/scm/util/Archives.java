@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.function.Predicate;
@@ -193,6 +194,7 @@ public final class Archives {
   public static class TarExtractor {
     private final InputStream inputStream;
     private final Path targetPath;
+    private Predicate<Path> filter;
 
     TarExtractor(InputStream inputStream, Path targetPath) {
       this.inputStream = inputStream;
@@ -200,13 +202,29 @@ public final class Archives {
     }
 
     /**
+     * Selects archive entries by their normalized path relative to the extraction directory.
+     * The filter also checks the destination when a parent directory resolves through a symbolic link.
+     */
+    public TarExtractor withFilter(Predicate<Path> filter) {
+      this.filter = filter;
+      return this;
+    }
+
+    /**
      * Starts the process.
      */
     public void run() throws IOException {
       try (TarArchiveInputStream tais = createTarInputStream(inputStream)) {
+        Path realTargetPath = filter == null ? null : resolveExistingParents(targetPath);
         TarArchiveEntry entry;
         while ((entry = tais.getNextEntry()) != null) {
           Path filePath = targetPath.resolve(entry.getName());
+          if (filter != null) {
+            filePath = filePath.normalize();
+            if (!shouldExtract(filePath, realTargetPath)) {
+              continue;
+            }
+          }
           createDirectoriesIfNestedFile(filePath);
           if (entry.isDirectory()) {
             Files.createDirectories(filePath);
@@ -229,6 +247,31 @@ public final class Archives {
             Files.copy(tais, filePath, StandardCopyOption.REPLACE_EXISTING);
           } else {
             throw new ArchiveException("Unsupported archive entry '" + entry.getName() + "'", null);
+          }
+        }
+      }
+    }
+
+    private boolean shouldExtract(Path filePath, Path realTargetPath) throws IOException {
+      if (!filePath.startsWith(targetPath) || filePath.equals(targetPath) || !filter.test(targetPath.relativize(filePath))) {
+        return false;
+      }
+
+      Path destination = resolveExistingParents(filePath.getParent()).resolve(filePath.getFileName());
+      return destination.startsWith(realTargetPath)
+        && !destination.equals(realTargetPath)
+        && filter.test(realTargetPath.relativize(destination));
+    }
+
+    private Path resolveExistingParents(Path path) throws IOException {
+      Path existingParent = path;
+      while (true) {
+        try {
+          return existingParent.toRealPath().resolve(existingParent.relativize(path));
+        } catch (NoSuchFileException e) {
+          existingParent = existingParent.getParent();
+          if (existingParent == null) {
+            throw e;
           }
         }
       }
